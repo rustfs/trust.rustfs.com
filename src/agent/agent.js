@@ -1,9 +1,21 @@
-/* Interactive Agent Mode reader for trust.rustfs.com/agent/ */
+/* Interactive 8-language Agent Mode reader for trust.rustfs.com/agent/ */
 'use strict';
 
 (function () {
   const ORIGIN = 'https://trust.rustfs.com';
   const $ = id => document.getElementById(id);
+
+  function t(key, vars) {
+    return window.RFS_I18N ? window.RFS_I18N.t(key, vars) : key;
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function sanitizeFrom(raw) {
     if (!raw) return '/';
@@ -33,7 +45,7 @@
     const label = btn.querySelector('.code-copy-label') || btn;
     const prev = label.textContent;
     btn.classList.add('copied');
-    label.textContent = doneText || 'Copied';
+    label.textContent = doneText || t('perf.copied');
     setTimeout(() => {
       btn.classList.remove('copied');
       label.textContent = prev;
@@ -59,14 +71,65 @@
 
   let activeDoc = '/index.md';
   let activeContent = '';
+  let currentFrom = '/';
 
-  async function loadDoc(docPath) {
+  function syncHumanLinks() {
+    const lang = window.RFS_I18N ? window.RFS_I18N.getLang() : 'en';
+    const hasLang = currentFrom.includes('lang=');
+    const sep = currentFrom.includes('?') ? '&' : '?';
+    const humanHref = '..' + currentFrom + (!hasLang ? `${sep}lang=${encodeURIComponent(lang)}` : '');
+    $('switch-human-link').href = humanHref;
+    $('back-human-btn').href = humanHref;
+  }
+
+  function applyI18n() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.title = t('agentPage.metaTitle');
+    $('agent-brand-home').setAttribute('aria-label', t('nav.homeAria'));
+    $('agent-lang-toggle').setAttribute('aria-label', t('nav.languageAria'));
+    $('agent-lang-menu').setAttribute('aria-label', t('nav.language'));
+    const loc = window.RFS_I18N ? window.RFS_I18N.getLocale() : { shortCode: 'EN' };
+    $('agent-lang-current').textContent = loc.shortCode;
+    renderLangMenu();
+    syncHumanLinks();
+  }
+
+  function renderLangMenu() {
+    if (!window.RFS_I18N) return;
+    const cur = window.RFS_I18N.getLang();
+    const locales = window.RFS_I18N.listLocales();
+    $('agent-lang-menu').innerHTML = locales.map(loc => `
+      <button type="button" class="lang-option" role="menuitemradio" data-lang="${esc(loc.code)}" aria-checked="${loc.code === cur}">
+        <span>${esc(loc.nativeName)}</span>
+        <span class="lang-option-code">${esc(loc.code)}</span>
+      </button>
+    `).join('');
+  }
+
+  function syncUrlState() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('doc', activeDoc);
+      if (window.RFS_I18N) {
+        url.searchParams.set('lang', window.RFS_I18N.getLang());
+      }
+      history.replaceState(null, '', url.pathname + url.search);
+    } catch { /* ignore */ }
+  }
+
+  async function loadDoc(docPath, { focusTab = false, updateUrl = true } = {}) {
     activeDoc = docPath;
-    const tabs = document.querySelectorAll('#agent-doc-tabs [role="tab"]');
+    const tabs = [...document.querySelectorAll('#agent-doc-tabs [role="tab"]')];
     tabs.forEach(tab => {
       const selected = tab.dataset.doc === docPath;
       tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) tab.focus();
     });
+
+    if (updateUrl) syncUrlState();
 
     $('viewer-path').textContent = ORIGIN + docPath;
     $('btn-open-raw').href = toRelativeAsset(docPath);
@@ -81,7 +144,7 @@
       const bytes = new TextEncoder().encode(text).length;
       const tokens = Math.max(1, Math.ceil(bytes / 4));
       $('stat-mime').textContent = docPath.endsWith('.json') ? 'application/json' : 'text/markdown';
-      $('stat-bytes').textContent = bytes.toLocaleString('en-US') + ' bytes';
+      $('stat-bytes').textContent = (bytes / 1024).toFixed(1) + ' KiB';
       $('stat-tokens').textContent = '~' + tokens.toLocaleString('en-US') + ' tokens';
     } catch (err) {
       activeContent = '';
@@ -89,7 +152,28 @@
     }
   }
 
-  function initTheme() {
+  function bindRovingTabs() {
+    const tablist = $('agent-doc-tabs');
+    const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => loadDoc(tab.dataset.doc));
+    });
+    tablist.addEventListener('keydown', e => {
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0) return;
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      if (next >= 0) {
+        e.preventDefault();
+        loadDoc(tabs[next].dataset.doc, { focusTab: true });
+      }
+    });
+  }
+
+  function bindChrome() {
     const root = document.documentElement;
     const toggle = $('agent-theme-toggle');
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -104,48 +188,78 @@
         apply(next);
       });
     }
+
+    const langBtn = $('agent-lang-toggle');
+    const langMenu = $('agent-lang-menu');
+    if (langBtn && langMenu && window.RFS_I18N) {
+      const closeMenu = () => {
+        langBtn.setAttribute('aria-expanded', 'false');
+        langMenu.hidden = true;
+      };
+      langBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const open = langMenu.hidden;
+        if (open) {
+          langBtn.setAttribute('aria-expanded', 'true');
+          langMenu.hidden = false;
+        } else {
+          closeMenu();
+        }
+      });
+      langMenu.addEventListener('click', e => {
+        const opt = e.target.closest('button[data-lang]');
+        if (!opt) return;
+        window.RFS_I18N.setLang(opt.dataset.lang);
+        applyI18n();
+        syncUrlState();
+        closeMenu();
+      });
+      document.addEventListener('click', closeMenu);
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeMenu();
+      });
+    }
   }
 
   function init() {
-    initTheme();
+    if (window.RFS_I18N) window.RFS_I18N.initLang();
     const params = new URLSearchParams(window.location.search);
-    const from = sanitizeFrom(params.get('from'));
-    const lang = params.get('lang');
-    const humanHref = '..' + from + (lang && !from.includes('lang=') ? (from.includes('?') ? '&' : '?') + 'lang=' + encodeURIComponent(lang) : '');
+    currentFrom = sanitizeFrom(params.get('from'));
+    $('agent-from-label').textContent = currentFrom;
 
-    $('agent-from-label').textContent = from;
-    $('switch-human-link').href = humanHref;
-    $('back-human-btn').href = humanHref;
+    bindChrome();
+    applyI18n();
+    bindRovingTabs();
 
-    document.querySelectorAll('#agent-doc-tabs [role="tab"]').forEach(tab => {
-      tab.addEventListener('click', () => loadDoc(tab.dataset.doc));
-    });
-
-    $('btn-copy-doc').addEventListener('click', () => copyText(activeContent, $('btn-copy-doc'), 'Copied'));
-    $('viewer-copy-btn').addEventListener('click', () => copyText(activeContent, $('viewer-copy-btn'), 'Copied'));
-    $('btn-copy-prompt').addEventListener('click', () => {
-      const prompt = 'Read and analyze the official RustFS Trust Center verification data at ' + ORIGIN + activeDoc + ' (index: ' + ORIGIN + '/llms.txt). Cite exact dates, report IDs, object sizes, and units.';
-      copyText(prompt, $('btn-copy-prompt'), 'Prompt Copied');
+    $('btn-copy-doc').addEventListener('click', () => copyText(activeContent, $('btn-copy-doc'), t('perf.copied')));
+    $('viewer-copy-btn').addEventListener('click', () => copyText(activeContent, $('viewer-copy-btn'), t('perf.copied')));
+    $('btn-copy-bundle').addEventListener('click', () => {
+      const header = `Official RustFS Trust Center verification payload (${ORIGIN + activeDoc}, index: ${ORIGIN}/llms.txt). Cite exact dates, report IDs, scenario pass counts, object sizes, and units:\n\n`;
+      copyText(header + activeContent, $('btn-copy-bundle'), t('perf.copied'));
     });
     $('btn-copy-curl').addEventListener('click', () => {
       const cmd = activeDoc === '/index.md'
-        ? 'curl -H "Accept: text/markdown" ' + ORIGIN + '/'
-        : 'curl -s ' + ORIGIN + activeDoc;
-      copyText(cmd, $('btn-copy-curl'), 'curl Copied');
+        ? `curl -H "Accept: text/markdown" ${ORIGIN}/`
+        : activeDoc === '/api/v1/summary.json'
+          ? `curl -H "Accept: application/json" ${ORIGIN}/`
+          : `curl -s ${ORIGIN + activeDoc}`;
+      copyText(cmd, $('btn-copy-curl'), t('perf.copied'));
     });
     $('cli-copy-btn').addEventListener('click', () => {
       const raw = [
         'curl -H "Accept: text/markdown" https://trust.rustfs.com/',
+        'curl -H "Accept: application/json" https://trust.rustfs.com/ | jq .',
         'curl -H "Accept: text/markdown" "https://trust.rustfs.com/?tab=performance"',
-        'curl -s https://trust.rustfs.com/llms.txt',
-        'curl -s https://trust.rustfs.com/api/v1/summary.json | jq .',
+        'curl -fsS http://localhost:9000/health/ready',
       ].join('\n');
-      copyText(raw, $('cli-copy-btn'), 'Copied');
+      copyText(raw, $('cli-copy-btn'), t('perf.copied'));
     });
 
     const explicitDoc = params.get('doc');
-    const initialDoc = explicitDoc && explicitDoc.startsWith('/') ? explicitDoc : inferInitialDoc(from);
-    loadDoc(initialDoc);
+    const initialDoc = explicitDoc && explicitDoc.startsWith('/') && !explicitDoc.startsWith('//')
+      ? explicitDoc
+      : inferInitialDoc(currentFrom);
+    loadDoc(initialDoc, { updateUrl: false });
   }
 
   if (document.readyState === 'loading') {

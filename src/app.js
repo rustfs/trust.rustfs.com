@@ -1,7 +1,7 @@
 /* RustFS Trust Center (trust.rustfs.com). Public, no login. Vanilla JS + Chart.js 4. */
 'use strict';
 
-const REPO = 'https://github.com/rustfs/performance';
+const REPO = 'https://github.com/rustfs/trust.rustfs.com';
 const RUSTFS_WEB = 'https://rustfs.com';
 const OPS = ['get', 'put', 'mixed'];
 const TABS = ['jepsen', 'performance', 's3chaos', 'autotesting', 'fuzz'];
@@ -955,20 +955,33 @@ function syncAgentModeLink() {
 }
 
 function registerWebMcpTools() {
-  if (typeof navigator === 'undefined' || !navigator.modelContext || typeof navigator.modelContext.registerTool !== 'function') {
+  const ctx =
+    (typeof document !== 'undefined' && document.modelContext) ||
+    (typeof navigator !== 'undefined' && navigator.modelContext) ||
+    null;
+  if (!ctx || typeof ctx.registerTool !== 'function') {
     return;
   }
+  const asMcpResult = payload => ({
+    content: [
+      {
+        type: 'text',
+        text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2),
+      },
+    ],
+  });
   try {
-    navigator.modelContext.registerTool({
+    ctx.registerTool({
       name: 'get_trust_summary',
       description: 'Return the compact machine-readable RustFS Trust Center verification summary JSON (benchmarks, Jepsen, DST, Auto-testing, and Fuzz).',
       inputSchema: { type: 'object', properties: {} },
       async execute() {
         const res = await fetch('api/v1/summary.json');
-        return res.ok ? await res.json() : { error: 'Summary unavailable' };
+        const data = res.ok ? await res.json() : { error: 'Summary unavailable' };
+        return asMcpResult(data);
       },
     });
-    navigator.modelContext.registerTool({
+    ctx.registerTool({
       name: 'get_pillar_markdown',
       description: 'Fetch clean Markdown evidence for a specific RustFS Trust Center pillar: summary, benchmarks, jepsen, dst, autotesting, or fuzz.',
       inputSchema: {
@@ -986,9 +999,9 @@ function registerWebMcpTools() {
           autotesting: 'autotesting/latest.md',
           fuzz: 'fuzz/index.md',
         };
-        const path = map[(args && args.pillar) || 'summary'] || 'index.md';
-        const res = await fetch(path);
-        return { path, markdown: res.ok ? await res.text() : '' };
+        const targetPath = map[(args && args.pillar) || 'summary'] || 'index.md';
+        const res = await fetch(targetPath);
+        return asMcpResult(res.ok ? await res.text() : `Unavailable: ${targetPath}`);
       },
     });
   } catch { /* ignore unsupported browser runtimes */ }

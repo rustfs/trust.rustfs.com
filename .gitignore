@@ -1,4 +1,17 @@
 node_modules/
 dist/
 .wrangler/
-.DS_Store
+
+# Build-time AI-Native artifacts generated from reports/ by `npm run build`
+src/llms.txt
+src/llms-full.txt
+src/index.md
+src/robots.txt
+src/sitemap.xml
+src/api/
+src/benchmarks/
+src/jepsen/
+src/dst/
+src/autotesting/
+src/fuzz/
+src/.well-known/

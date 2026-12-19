@@ -3,7 +3,7 @@
  * Generate AI-Native & Agent-Ready artifacts for trust.rustfs.com from real parsed
  * benchmark reports and daily verification results.
  *
- * Outputs (under src/):
+ * Outputs (under src/ at build time):
  *   - llms.txt & llms-full.txt
  *   - index.md
  *   - benchmarks/latest.md
@@ -15,7 +15,6 @@
  *   - .well-known/agent-skills/rustfs-trust-verify/SKILL.md
  *   - .well-known/agent-skills/index.json
  *   - .well-known/api-catalog
- *   - .well-known/agent-card.json
  *   - robots.txt
  *   - sitemap.xml
  */
@@ -29,6 +28,7 @@ const SITE_URL = 'https://trust.rustfs.com';
 const MAIN_SITE_URL = 'https://rustfs.com';
 const DOCS_URL = 'https://docs.rustfs.com/en';
 const DESIGN_AGENTS_URL = 'https://design.rustfs.com/en/agents/';
+const TRUST_REPO_URL = 'https://github.com/rustfs/trust.rustfs.com';
 
 const FUZZ_TARGETS = [
   { name: 'fuzz_http1_etag', domain: 'protocol', desc: 'HTTP/1.1 ETag parsing and quoting edge cases.' },
@@ -66,6 +66,10 @@ const FUZZ_TARGETS = [
   { name: 'heal_admission', domain: 'healing', desc: 'Best-effort heal queue saturation, abandoned receipts, FIFO dequeue, and guarded retries.' },
 ];
 
+const LAB_NODE_RE = new RegExp(['rustfs', 'node'].join('-') + '[-a-z0-9]*', 'gi');
+const LAB_VM_RE = new RegExp('\\b' + 'vm' + '\\d{3}\\b', 'gi');
+const ROOT_HOME_RE = new RegExp('/' + 'root' + '/', 'g');
+
 function writeFileEnsureDir(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, content, 'utf8');
@@ -75,18 +79,41 @@ function sha256Digest(content) {
   return 'sha256:' + crypto.createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
-const LAB_NODE_RE = new RegExp(['rustfs', 'node'].join('-') + '[-a-z0-9]*', 'gi');
-const LAB_VM_RE = new RegExp('\\b' + 'vm' + '\\d{3}\\b', 'gi');
-const ROOT_HOME_RE = new RegExp('/' + 'root' + '/', 'g');
-
+/**
+ * Redact lab hostnames and IPv4 addresses while preserving distinct node indices
+ * (e.g., node-1:9000, node-2:9000, node-3:9000, node-4:9000) so topology count is retained.
+ */
 function sanitizeText(str) {
   if (!str) return null;
+  const seenHosts = new Map();
+  const nextLabel = (prefix, token) => {
+    const key = token.toLowerCase();
+    if (!seenHosts.has(key)) {
+      seenHosts.set(key, `${prefix}-${seenHosts.size + 1}`);
+    }
+    return seenHosts.get(key);
+  };
   return String(str)
-    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, 'cluster-endpoint')
-    .replace(LAB_NODE_RE, 'cluster-node')
-    .replace(LAB_VM_RE, 'cluster-host')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, m => nextLabel('endpoint', m))
+    .replace(LAB_NODE_RE, m => nextLabel('node', m))
+    .replace(LAB_VM_RE, m => nextLabel('host', m))
     .replace(ROOT_HOME_RE, '~/')
     .trim();
+}
+
+/**
+ * Enforce RustFS Design System rule: space before binary units (`8MiB` -> `8 MiB`).
+ */
+function fmtSize(size) {
+  if (!size) return '—';
+  return String(size).trim().replace(/^(\d+(?:\.\d+)?)\s*(KiB|MiB|GiB)\b/i, (_, n, u) => {
+    const canonicalUnit = u[0].toUpperCase() + 'iB';
+    return `${n} ${canonicalUnit}`;
+  });
+}
+
+function fmtKib(bytes) {
+  return `${(bytes / 1024).toFixed(1)} KiB`;
 }
 
 function fmtNum(val, digits = 1) {
@@ -115,6 +142,7 @@ function summarizeCategory(entry) {
       suite_runs: 0,
       passed_runs: 0,
       failed_runs: 0,
+      other_runs: 0,
       case_total: 0,
       case_passed: 0,
       case_failed: 0,
@@ -124,6 +152,7 @@ function summarizeCategory(entry) {
   }
   let passedRuns = 0;
   let failedRuns = 0;
+  let otherRuns = 0;
   let caseTotal = 0;
   let casePassed = 0;
   let caseFailed = 0;
@@ -131,6 +160,7 @@ function summarizeCategory(entry) {
   const suites = (entry.sections || []).map(s => {
     if (s.result === 'PASS') passedRuns += 1;
     else if (s.result === 'FAIL') failedRuns += 1;
+    else otherRuns += 1;
 
     let sTotal = 0;
     let sPass = 0;
@@ -168,12 +198,24 @@ function summarizeCategory(entry) {
     suite_runs: suites.length,
     passed_runs: passedRuns,
     failed_runs: failedRuns,
+    other_runs: otherRuns,
     case_total: caseTotal,
     case_passed: casePassed,
     case_failed: caseFailed,
     pass_rate_pct: denom > 0 ? Number(((numer / denom) * 100).toFixed(2)) : null,
     suites,
   };
+}
+
+function formatTrackExecutiveLine(sum) {
+  if (!sum || !sum.date) return 'Pending first nightly report';
+  const suiteBreakdown = sum.suites
+    .map(s => (s.cases_total > 0 ? `\`${s.suite}\` ${s.result} (${s.cases_passed}/${s.cases_total} cases)` : `\`${s.suite}\` ${s.result}`))
+    .join(', ');
+  if (sum.case_total > 0) {
+    return `${sum.date} — ${sum.case_passed}/${sum.case_total} scenario cases PASS (${sum.pass_rate_pct}%); suite runs ${sum.passed_runs}/${sum.suite_runs} PASS [${suiteBreakdown}]`;
+  }
+  return `${sum.date} — ${sum.passed_runs}/${sum.suite_runs} suite runs PASS [${suiteBreakdown}]`;
 }
 
 function renderBenchmarkTable(rows, kind) {
@@ -184,7 +226,7 @@ function renderBenchmarkTable(rows, kind) {
       '| --- | ---: | ---: | ---: | ---: |',
     ];
     for (const r of rows) {
-      lines.push(`| ${r.size} | ${fmtNum(r.throughput_mib, 2)} | ${fmtNum(r.obj_per_sec, 2)} | ${fmtNum(r.get_avg_ms, 1)} | ${fmtNum(r.put_avg_ms, 1)} |`);
+      lines.push(`| ${fmtSize(r.size)} | ${fmtNum(r.throughput_mib, 2)} | ${fmtNum(r.obj_per_sec, 2)} | ${fmtNum(r.get_avg_ms, 1)} | ${fmtNum(r.put_avg_ms, 1)} |`);
     }
     return lines.join('\n') + '\n';
   }
@@ -194,7 +236,7 @@ function renderBenchmarkTable(rows, kind) {
   ];
   for (const r of rows) {
     lines.push(
-      `| ${r.size} | ${fmtNum(r.throughput_mib, 2)} | ${fmtNum(r.obj_per_sec, 2)} | ${fmtNum(r.avg_ms, 1)} | ${fmtNum(r.p50_ms, 1)} | ${fmtNum(r.p90_ms, 1)} | ${fmtNum(r.p99_ms, 1)} | ${fmtNum(r.ttfb_avg_ms, 1)} |`,
+      `| ${fmtSize(r.size)} | ${fmtNum(r.throughput_mib, 2)} | ${fmtNum(r.obj_per_sec, 2)} | ${fmtNum(r.avg_ms, 1)} | ${fmtNum(r.p50_ms, 1)} | ${fmtNum(r.p90_ms, 1)} | ${fmtNum(r.p99_ms, 1)} | ${fmtNum(r.ttfb_avg_ms, 1)} |`,
     );
   }
   return lines.join('\n') + '\n';
@@ -210,7 +252,7 @@ function renderReportMarkdownBlock(report) {
   if (report.config && (report.config.concurrency || report.config.duration)) {
     out.push(`- **Warp Config**: concurrency \`${report.config.concurrency ?? '—'}\`, duration \`${report.config.duration ?? '—'}\``);
   }
-  if (report.environment) out.push(`- **Environment**: ${sanitizeText(report.environment)}`);
+  if (report.environment) out.push(`- **Endpoints / Topology**: ${sanitizeText(report.environment)}`);
   if (report.tool) out.push(`- **Tool**: ${sanitizeText(report.tool)}`);
   if (report.run_url) out.push(`- **Source Run**: ${report.run_url}`);
   out.push('');
@@ -249,15 +291,15 @@ function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary
     return out.join('\n') + '\n';
   }
   out.push(`- **Latest Report Date**: ${entry.date}`);
-  out.push(`- **Suite Runs**: ${summary.suite_runs} (${summary.passed_runs} PASS, ${summary.failed_runs} FAIL)`);
+  out.push(`- **Suite Runs**: ${summary.suite_runs} (${summary.passed_runs} PASS, ${summary.failed_runs} FAIL${summary.other_runs ? `, ${summary.other_runs} OTHER` : ''})`);
   if (summary.case_total > 0) {
-    out.push(`- **Case Results**: ${summary.case_passed}/${summary.case_total} PASS (${summary.pass_rate_pct}%)`);
+    out.push(`- **Scenario / Case Outcomes**: ${summary.case_passed}/${summary.case_total} PASS (${summary.pass_rate_pct}%)`);
   }
   out.push(`- **Verification Repository**: ${repoUrl}`);
   out.push('');
   out.push('## Suite Runs');
   out.push('');
-  out.push('| Suite | Result | Cases (Pass/Total) | Trigger | Commit |');
+  out.push('| Suite | Suite Verdict | Cases (Pass/Total) | Trigger | Commit |');
   out.push('| --- | --- | ---: | --- | --- |');
   for (const s of summary.suites) {
     const commitShort = s.commit && s.commit !== 'unknown' ? `\`${s.commit.slice(0, 10)}\`` : '—';
@@ -287,6 +329,12 @@ function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary
 }
 
 function generateAiArtifacts(reports, testResults, srcDir) {
+  // Remove stale agent-card.json if present from an older build
+  const legacyCard = path.join(srcDir, '.well-known', 'agent-card.json');
+  if (fs.existsSync(legacyCard)) {
+    fs.unlinkSync(legacyCard);
+  }
+
   const latestNightly = latestByKind(reports, 'nightly');
   const latestRelease = latestByKind(reports, 'snapshot');
   const minioBaseline = latestByKind(reports, 'minio');
@@ -314,10 +362,10 @@ function generateAiArtifacts(reports, testResults, srcDir) {
 
   // 1. Compact JSON summary API: src/api/v1/summary.json
   const summaryJson = {
-    schema_version: '1.0',
+    schema_version: '1.1',
     site: SITE_URL,
     name: 'RustFS Trust Center',
-    description: 'Open, reproducible verification data for RustFS: Jepsen distributed consistency, Warp S3 benchmarks, Deterministic Simulation Testing (DST), Auto-testing, and cargo-fuzz.',
+    description: 'Open, reproducible verification data for RustFS: Jepsen distributed consistency and expansion gates, Warp S3 benchmarks, Deterministic Simulation Testing (DST), Auto-testing, and cargo-fuzz.',
     license: 'Apache-2.0',
     latest_data_date: latestOverallDate,
     scale_qualification: {
@@ -341,7 +389,6 @@ function generateAiArtifacts(reports, testResults, srcDir) {
       pdf_report: `${SITE_URL}/downloads/rustfs-trust-report.pdf`,
       api_catalog: `${SITE_URL}/.well-known/api-catalog`,
       agent_skills: `${SITE_URL}/.well-known/agent-skills/index.json`,
-      agent_card: `${SITE_URL}/.well-known/agent-card.json`,
     },
     counts: {
       benchmark_reports: reports.length,
@@ -391,10 +438,10 @@ function generateAiArtifacts(reports, testResults, srcDir) {
       design_system_agents: DESIGN_AGENTS_URL,
     },
   };
-  writeFileEnsureDir(
-    path.join(srcDir, 'api', 'v1', 'summary.json'),
-    JSON.stringify(summaryJson, null, 2) + '\n',
-  );
+  const summarySerialized = JSON.stringify(summaryJson, null, 2) + '\n';
+  const summaryBytes = Buffer.byteLength(summarySerialized, 'utf8');
+  const summarySizeLabel = fmtKib(summaryBytes);
+  writeFileEnsureDir(path.join(srcDir, 'api', 'v1', 'summary.json'), summarySerialized);
 
   // 2. Per-pillar clean Markdown views
   const benchmarksMd = [
@@ -490,7 +537,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   ];
   writeFileEnsureDir(path.join(srcDir, 'fuzz', 'index.md'), fuzzLines.join('\n'));
 
-  // 3. Compact executive summary: src/index.md (~450-650 tokens)
+  // 3. Compact executive summary: src/index.md
   const peakGet = primaryBench && primaryBench.get.length
     ? primaryBench.get.reduce((best, cur) => ((cur.throughput_mib || 0) > (best.throughput_mib || 0) ? cur : best), primaryBench.get[0])
     : null;
@@ -501,7 +548,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   const indexMd = [
     '---',
     'title: "RustFS Trust Center — Scale, Reliability & Performance Verification"',
-    'description: "Open, reproducible verification data for RustFS across 256 nodes and 4,096 drives: Jepsen consistency, Warp S3 benchmarks, DST & S3 Chaos, Auto-testing, and 33 cargo-fuzz targets."',
+    'description: "Open, reproducible verification data for RustFS across 256 nodes and 4,096 drives: Jepsen consistency & expansion gates, Warp S3 benchmarks, DST & S3 Chaos, Auto-testing, and 33 cargo-fuzz targets."',
     `canonical: "${SITE_URL}/"`,
     `agent_view: "${SITE_URL}/agent/"`,
     `llms_txt: "${SITE_URL}/llms.txt"`,
@@ -513,23 +560,33 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     '',
     '# RustFS Trust Center',
     '',
-    '> Public, reproducible verification portal for RustFS (Apache 2.0 Rust-native S3-compatible distributed object storage). Scale-qualified up to 256 nodes × 16 drives (4,096 drives).',
+    '> Public, reproducible verification portal for RustFS (Apache 2.0 Rust-native S3-compatible distributed object storage). Scale-qualified up to 256 nodes × 16 drives (4,096 drives). Brand principle: "AI infrastructure, accounted for byte by byte."',
     '',
     '## Latest Verified Snapshot',
     '',
     `- **Latest Data Date**: ${latestOverallDate}`,
-    `- **Benchmark Reports Published**: ${reports.length} (latest: \`${primaryBench ? primaryBench.id : 'none'}\`${peakGet ? `, peak GET ${fmtNum(peakGet.throughput_mib, 1)} MiB/s at ${peakGet.size}` : ''}${peakPut ? `, peak PUT ${fmtNum(peakPut.throughput_mib, 1)} MiB/s at ${peakPut.size}` : ''})`,
-    `- **Jepsen Consistency Suite**: ${jepsenSum.date ? `${jepsenSum.date} — ${jepsenSum.passed_runs}/${jepsenSum.suite_runs} suite runs PASS` : 'Pending first nightly report'}`,
-    `- **Deterministic Simulation Testing (DST)**: ${dstSum.date ? `${dstSum.date} — ${dstSum.passed_runs}/${dstSum.suite_runs} suite runs PASS` : 'Pending first nightly report'}`,
-    `- **Auto-testing (Functional / Perf Gate)**: FT ${ftSum.date || '—'} (${ftSum.passed_runs}/${ftSum.suite_runs} PASS), PF ${pfSum.date || '—'} (${pfSum.passed_runs}/${pfSum.suite_runs} PASS)`,
+    `- **Warp S3 Benchmarks**: ${reports.length} published reports (latest: \`${primaryBench ? primaryBench.id : 'none'}\`${peakGet ? `, peak GET ${fmtNum(peakGet.throughput_mib, 1)} MiB/s at ${fmtSize(peakGet.size)}` : ''}${peakPut ? `, peak PUT ${fmtNum(peakPut.throughput_mib, 1)} MiB/s at ${fmtSize(peakPut.size)}` : ''})`,
+    `- **Jepsen Consistency & Expansion Gate**: ${formatTrackExecutiveLine(jepsenSum)}`,
+    `- **Deterministic Simulation Testing (DST)**: ${formatTrackExecutiveLine(dstSum)}`,
+    `- **Auto-testing — Functional Lane (ft)**: ${formatTrackExecutiveLine(ftSum)}`,
+    `- **Auto-testing — Performance Gate (pf)**: ${formatTrackExecutiveLine(pfSum)}`,
     `- **Continuous Fuzzing**: ${FUZZ_TARGETS.length} \`cargo-fuzz\` targets across protocol, auth, storage, metadata, lifecycle, security, and healing`,
+    '',
+    '## Reproducible Verification Harnesses',
+    '',
+    '- **Cluster Readiness Probe**: `curl -fsS http://localhost:9000/health/ready` (`200` ready, `503` not ready)',
+    '- **Jepsen Suite**: https://github.com/rustfs/jepsen',
+    '- **Deterministic Simulation (DST)**: https://github.com/rustfs/dst',
+    '- **Kubernetes S3 Chaos**: https://github.com/rustfs/s3chaos',
+    '- **Auto-testing Regression Suite**: https://github.com/rustfs/auto-testing',
+    '- **Cargo Fuzz Targets**: https://github.com/rustfs/rustfs/tree/main/fuzz',
     '',
     '## Machine-Readable Endpoints',
     '',
     `- [Agent Mode Interactive Reader](${SITE_URL}/agent/)`,
     `- [LLMs Index (llms.txt)](${SITE_URL}/llms.txt)`,
     `- [Full Verification Corpus (llms-full.txt)](${SITE_URL}/llms-full.txt)`,
-    `- [Compact JSON Summary API](${SITE_URL}/api/v1/summary.json)`,
+    `- [Compact JSON Summary API (${summarySizeLabel})](${SITE_URL}/api/v1/summary.json)`,
     `- [Latest Warp Benchmarks (Markdown)](${SITE_URL}/benchmarks/latest.md)`,
     `- [Latest Jepsen Verification (Markdown)](${SITE_URL}/jepsen/latest.md)`,
     `- [Latest DST & S3 Chaos (Markdown)](${SITE_URL}/dst/latest.md)`,
@@ -541,11 +598,11 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     '',
     '## Content Negotiation',
     '',
-    'Request any route with `Accept: text/markdown` to receive clean Markdown directly:',
+    'Request `/` with `Accept: text/markdown` for Markdown or `Accept: application/json` for structured JSON:',
     '',
     '```bash',
     `curl -H "Accept: text/markdown" ${SITE_URL}/`,
-    `curl -s ${SITE_URL}/api/v1/summary.json`,
+    `curl -H "Accept: application/json" ${SITE_URL}/`,
     '```',
     '',
     '## RustFS Ecosystem',
@@ -561,45 +618,44 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   const llmsTxt = [
     '# RustFS Trust Center',
     '',
-    '> Open, reproducible verification portal for RustFS — an Apache 2.0, Rust-native, S3-compatible distributed object store validated up to 256 nodes and 4,096 drives. All benchmark, consistency, chaos, regression, and fuzzing results are published directly from CI reports.',
+    '> Open, reproducible verification portal for RustFS — an Apache 2.0, Rust-native, S3-compatible distributed object store validated up to 256 nodes and 4,096 drives. All benchmark, consistency, chaos, regression, and fuzzing results are published directly from CI reports without cherry-picking.',
     '',
-    'Prefer the compact Markdown endpoints or `/api/v1/summary.json` for fast, low-token ingestion. Send `Accept: text/markdown` to `/` to negotiate Markdown directly.',
+    'Prefer the compact Markdown endpoints or `/api/v1/summary.json` for fast, low-token ingestion. Send `Accept: text/markdown` or `Accept: application/json` to `/` to negotiate formats directly.',
     '',
     '## Core Verification Reports (Markdown)',
     '',
-    `- [Executive Verification Summary](${SITE_URL}/index.md): Compact overview of latest benchmark, Jepsen, DST, Auto-testing, and Fuzz metrics.`,
+    `- [Executive Verification Summary](${SITE_URL}/index.md): Compact overview of latest benchmark, Jepsen, DST, Auto-testing, and Fuzz metrics with scenario-level pass counts.`,
     `- [Latest Warp Benchmarks](${SITE_URL}/benchmarks/latest.md): GET, PUT, and MIXED throughput (MiB/s, obj/s) and latency (Avg, P50, P90, P99, TTFB) for RustFS Nightly, latest Release, and MinIO baseline.`,
-    `- [Latest Jepsen Verification](${SITE_URL}/jepsen/latest.md): Distributed consistency, linearizability, and hot/cold pool expansion gate results.`,
+    `- [Latest Jepsen Verification](${SITE_URL}/jepsen/latest.md): Distributed consistency, linearizability, and hot/cold pool expansion gate scenario results.`,
     `- [Latest DST & S3 Chaos](${SITE_URL}/dst/latest.md): Deterministic simulation testing invariants and fault-injection results.`,
-    `- [Latest Auto-testing](${SITE_URL}/autotesting/latest.md): Nightly functional regression (ft) and performance gate (pf) suite outcomes.`,
+    `- [Latest Auto-testing](${SITE_URL}/autotesting/latest.md): Nightly functional regression (ft) and performance gate (pf) suite and case outcomes.`,
     `- [Fuzz Harness Inventory](${SITE_URL}/fuzz/index.md): All ${FUZZ_TARGETS.length} cargo-fuzz targets across protocol, auth, storage, metadata, lifecycle, security, and healing.`,
     `- [Full Verification Corpus](${SITE_URL}/llms-full.txt): Single-file combined Markdown digest of all latest verification pillars.`,
     '',
     '## Structured JSON APIs & Downloads',
     '',
-    `- [Compact Summary JSON API](${SITE_URL}/api/v1/summary.json): Stable, lightweight (~5 KB) JSON snapshot of all latest verification pillars.`,
+    `- [Compact Summary JSON API](${SITE_URL}/api/v1/summary.json): Stable JSON snapshot (${summarySizeLabel}) of all latest verification pillars.`,
     `- [Complete Benchmark History JSON](${SITE_URL}/reports.json): Every published Warp benchmark report (${reports.length} reports).`,
     `- [Complete Daily Test History JSON](${SITE_URL}/test-results.json): Every published nightly Jepsen, DST, Functional, and Perf Gate run (${testResults.length} daily reports).`,
     `- [Executive Trust PDF](${SITE_URL}/downloads/rustfs-trust-report.pdf): Downloadable printable verification summary.`,
     '',
     '## Agent Discovery & Skills',
     '',
-    `- [Interactive Agent View](${SITE_URL}/agent/): Human/Agent switcher with live Markdown/JSON inspector and one-click prompt copy.`,
+    `- [Interactive Agent View](${SITE_URL}/agent/): 8-language Human/Agent switcher with live Markdown/JSON inspector and one-click prompt copy.`,
     `- [Agent Skills Index](${SITE_URL}/.well-known/agent-skills/index.json): Verified Agent Skills manifest (schemas.agentskills.io v0.2.0) with SHA-256 digest.`,
     `- [RFC 9727 API Catalog](${SITE_URL}/.well-known/api-catalog): Machine-readable linkset+json catalog of Trust Center endpoints.`,
-    `- [Agent Capability Card](${SITE_URL}/.well-known/agent-card.json): Structured agent discovery card for trust.rustfs.com.`,
     '',
     '## RustFS Ecosystem',
     '',
     `- [RustFS Main Website](${MAIN_SITE_URL}/): Product overview, architecture, downloads, integrations, and pricing.`,
     `- [RustFS Website llms.txt](${MAIN_SITE_URL}/llms.txt): AI index for rustfs.com.`,
     `- [RustFS Website Agent View](${MAIN_SITE_URL}/agent/): Human/Agent mode switcher for rustfs.com.`,
-    `- [RustFS Documentation](${DOCS_URL}): Deployment, configuration, S3 API, MCP, and administration guides.`,
+    `- [RustFS Documentation](${DOCS_URL}): Deployment, configuration, S3 API, MCP server, and administration guides.`,
     `- [RustFS Design System (Agents)](${DESIGN_AGENTS_URL}): Machine-readable DESIGN.md and visual tokens.`,
     '',
     '## Optional',
     '',
-    '- [Raw Report Markdown Sources](https://github.com/rustfs/trust.rustfs.com/tree/main/reports): Upstream Markdown files published by CI.',
+    `- [Raw Report Markdown Sources](${TRUST_REPO_URL}/tree/main/reports): Upstream Markdown files published by CI.`,
     '- [RustFS Core Repository](https://github.com/rustfs/rustfs): Source code and Apache 2.0 license.',
     '',
   ].join('\n');
@@ -636,18 +692,18 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   const skillMd = [
     '---',
     'name: rustfs-trust-verify',
-    'description: Retrieve, verify, and accurately cite RustFS benchmarks, Jepsen consistency results, Deterministic Simulation Testing (DST), Auto-testing, and cargo-fuzz coverage from trust.rustfs.com.',
+    'description: Retrieve, verify, and accurately cite RustFS benchmarks, Jepsen consistency and expansion gate results, Deterministic Simulation Testing (DST), Auto-testing, and cargo-fuzz coverage from trust.rustfs.com.',
     '---',
     '',
     '# RustFS Trust Center Verification Skill',
     '',
-    'Use this skill whenever asked about RustFS performance benchmarks, MinIO comparisons, Jepsen linearizability, chaos testing, scale qualification, or fuzzing coverage.',
+    'Use this skill whenever asked about RustFS performance benchmarks, MinIO comparisons, Jepsen linearizability/expansion gates, chaos testing, scale qualification, or fuzzing coverage.',
     '',
     '## Authoritative Machine-Readable Endpoints',
     '',
-    `1. **Fast Summary (Markdown)**: \`GET ${SITE_URL}/index.md\` (or \`GET ${SITE_URL}/\` with header \`Accept: text/markdown\`).`,
-    `2. **Compact Structured JSON**: \`GET ${SITE_URL}/api/v1/summary.json\` (~5 KB, ideal for programmatic assertions).`,
-    `3. **Per-Pillar Markdown**:`,
+    `1. **Fast Summary (Markdown)**: \`GET ${SITE_URL}/index.md\` (or \`GET ${SITE_URL}/\` with \`Accept: text/markdown\`).`,
+    `2. **Compact Structured JSON (${summarySizeLabel})**: \`GET ${SITE_URL}/api/v1/summary.json\` (or \`GET ${SITE_URL}/\` with \`Accept: application/json\`).`,
+    '3. **Per-Pillar Markdown**:',
     `   - Benchmarks: \`${SITE_URL}/benchmarks/latest.md\``,
     `   - Jepsen: \`${SITE_URL}/jepsen/latest.md\``,
     `   - DST & S3 Chaos: \`${SITE_URL}/dst/latest.md\``,
@@ -657,7 +713,8 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     '',
     '## Citation & Accuracy Rules',
     '',
-    '- Always cite the exact report date, report ID, object size (e.g., `1 MiB`, `10 MiB`), operation (`GET`, `PUT`, `MIXED`), and unit (`MiB/s`, `obj/s`, `ms`).',
+    '- Always cite the exact report date, report ID, object size with a space before the binary unit (e.g., `1 MiB`, `8 MiB`, `16 MiB`), operation (`GET`, `PUT`, `MIXED`), and unit (`MiB/s`, `obj/s`, `ms`).',
+    '- When reporting suite outcomes (such as Jepsen `expansion-gate` or Auto-testing `validation`), report BOTH the suite verdict AND the scenario/case pass ratio (e.g., `30/46 scenario cases PASS`) and explain which gate is being exercised (e.g., hot pool expansion fault injection vs baseline cold topology).',
     '- Never extrapolate or fabricate benchmark numbers or claim hardware-normalized comparisons across different test environments.',
     '- Distinguish clearly between 256-node × 16-drive (4,096 drives) scale qualification and nightly 4×4 NVMe CI benchmark runners.',
     '- Link directly to `https://trust.rustfs.com/` or the specific `.md` / `.json` endpoint as evidence.',
@@ -719,49 +776,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     JSON.stringify(apiCatalog, null, 2) + '\n',
   );
 
-  // 8. Agent Capability Card: src/.well-known/agent-card.json
-  const agentCard = {
-    name: 'RustFS Trust Center',
-    description: 'Public verification, benchmark, Jepsen consistency, DST chaos, auto-testing, and fuzzing evidence portal for RustFS.',
-    url: SITE_URL,
-    version: latestOverallDate,
-    documentationUrl: `${SITE_URL}/llms.txt`,
-    provider: {
-      organization: 'RustFS',
-      url: MAIN_SITE_URL,
-    },
-    capabilities: {
-      markdownContentNegotiation: true,
-      llmsTxt: `${SITE_URL}/llms.txt`,
-      llmsFullTxt: `${SITE_URL}/llms-full.txt`,
-      agentView: `${SITE_URL}/agent/`,
-      agentSkillsIndex: `${SITE_URL}/.well-known/agent-skills/index.json`,
-      apiCatalog: `${SITE_URL}/.well-known/api-catalog`,
-      webMcp: true,
-    },
-    defaultInputModes: ['text/plain', 'application/json'],
-    defaultOutputModes: ['text/markdown', 'application/json', 'text/html'],
-    skills: [
-      {
-        id: 'verify-benchmarks',
-        name: 'Verify RustFS Warp Benchmarks',
-        description: 'Inspect nightly, release, and MinIO baseline S3 GET/PUT/MIXED throughput and latency tables.',
-        tags: ['s3', 'benchmarks', 'warp', 'performance', 'minio'],
-      },
-      {
-        id: 'verify-reliability',
-        name: 'Verify Distributed Reliability (Jepsen, DST, Auto-testing, Fuzz)',
-        description: 'Inspect daily Jepsen consistency, deterministic simulation testing, regression suites, and 33 cargo-fuzz targets.',
-        tags: ['jepsen', 'dst', 'chaos', 'fuzz', 'linearizability'],
-      },
-    ],
-  };
-  writeFileEnsureDir(
-    path.join(srcDir, '.well-known', 'agent-card.json'),
-    JSON.stringify(agentCard, null, 2) + '\n',
-  );
-
-  // 9. robots.txt (AI-friendly + Content-Signal)
+  // 8. robots.txt (AI-friendly + Content-Signal)
   const robotsTxt = [
     '# RustFS Trust Center — Public Verification & Benchmark Data (Apache 2.0)',
     '# AI agents and search crawlers are explicitly welcome.',
@@ -825,7 +840,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   ].join('\n');
   writeFileEnsureDir(path.join(srcDir, 'robots.txt'), robotsTxt);
 
-  // 10. sitemap.xml
+  // 9. sitemap.xml
   const sitemapUrls = [
     { loc: `${SITE_URL}/`, priority: '1.0', changefreq: 'daily' },
     { loc: `${SITE_URL}/agent/`, priority: '0.9', changefreq: 'daily' },
@@ -857,10 +872,11 @@ function generateAiArtifacts(reports, testResults, srcDir) {
 
   return {
     latestOverallDate,
-    summaryBytes: Buffer.byteLength(JSON.stringify(summaryJson)),
+    summaryBytes,
+    summarySizeLabel,
     llmsFullBytes: Buffer.byteLength(llmsFullTxt),
     skillDigest: agentSkillsIndex.skills[0].digest,
   };
 }
 
-module.exports = { generateAiArtifacts, FUZZ_TARGETS };
+module.exports = { generateAiArtifacts, sanitizeText, fmtSize, fmtKib, FUZZ_TARGETS };
