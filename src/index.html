@@ -73,7 +73,7 @@
           </div>
           <a class="nav-link" href="https://rustfs.com/integration/" data-i18n="nav.integrations">Integrations</a>
           <a class="nav-link" href="https://rustfs.com/pricing/" data-i18n="nav.pricing">Pricing</a>
-          <a class="nav-link" href="#jepsen" id="nav-trust-link" aria-current="page" data-i18n="nav.trust">Trust</a>
+          <a class="nav-link" href="#performance" id="nav-trust-link" aria-current="page" data-i18n="nav.trust">Trust</a>
         </nav>
       </div>
 
@@ -144,7 +144,7 @@
               <span class="hero-stat-label" data-i18n="hero.statDrivesLabel">Storage drives tested</span>
             </div>
             <div class="hero-stat">
-              <strong class="hero-stat-value" id="hero-stat-pillars">5</strong>
+              <strong class="hero-stat-value" id="hero-stat-pillars">6</strong>
               <span class="hero-stat-label" data-i18n="hero.statPillarsLabel">Verification tracks</span>
             </div>
           </div>
@@ -162,14 +162,15 @@
         </div>
         <p class="hero-provenance" id="hero-provenance" data-i18n="hero.provenance">Scale-qualified up to 256 nodes × 16 drives (4,096 drives) multi-pool clusters; nightly CI suites below run on dedicated 4×4 NVMe and expansion-gate runners.</p>
 
-        <!-- ============ Primary 5-Tab Verification Selector (Exact Wireframe) ============ -->
+        <!-- ============ Primary 6-Tab Verification Selector ============ -->
         <div class="pillar-tabs-wrap">
           <div class="pillar-tabs" id="pillar-tabs" role="tablist" aria-label="Verification suites">
-            <button type="button" class="pillar-tab" role="tab" id="tab-jepsen" data-tab="jepsen" aria-controls="panel-jepsen" aria-selected="true" tabindex="0">Jepsen</button>
-            <button type="button" class="pillar-tab" role="tab" id="tab-performance" data-tab="performance" aria-controls="panel-performance" aria-selected="false" tabindex="-1">Performance</button>
-            <button type="button" class="pillar-tab" role="tab" id="tab-s3chaos" data-tab="s3chaos" aria-controls="panel-s3chaos" aria-selected="false" tabindex="-1">S3 Chaos</button>
-            <button type="button" class="pillar-tab" role="tab" id="tab-autotesting" data-tab="autotesting" aria-controls="panel-autotesting" aria-selected="false" tabindex="-1">Auto-testing</button>
+            <button type="button" class="pillar-tab" role="tab" id="tab-performance" data-tab="performance" aria-controls="panel-performance" aria-selected="true" tabindex="0">Performance</button>
             <button type="button" class="pillar-tab" role="tab" id="tab-fuzz" data-tab="fuzz" aria-controls="panel-fuzz" aria-selected="false" tabindex="-1">Fuzz</button>
+            <button type="button" class="pillar-tab" role="tab" id="tab-jepsen" data-tab="jepsen" aria-controls="panel-jepsen" aria-selected="false" tabindex="-1">Jepsen</button>
+            <button type="button" class="pillar-tab" role="tab" id="tab-autotesting" data-tab="autotesting" aria-controls="panel-autotesting" aria-selected="false" tabindex="-1">Auto-testing</button>
+            <button type="button" class="pillar-tab" role="tab" id="tab-s3chaos" data-tab="s3chaos" aria-controls="panel-s3chaos" aria-selected="false" tabindex="-1">S3 Chaos</button>
+            <button type="button" class="pillar-tab" role="tab" id="tab-dst" data-tab="dst" aria-controls="panel-dst" aria-selected="false" tabindex="-1">DST</button>
           </div>
         </div>
       </div>
@@ -481,95 +482,109 @@
         </div>
       </section>
 
-      <!-- ======== TAB 3: S3 CHAOS (DST + Kubernetes S3Chaos) ======== -->
+      <!-- ======== TAB 5: S3 CHAOS (Kubernetes Fault Injection) ======== -->
       <section id="panel-s3chaos" class="pillar-panel" role="tabpanel" aria-labelledby="tab-s3chaos" hidden>
-        <div class="suite-toolbar">
-          <div class="field">
-            <span class="field-label" id="chaos-mode-label" data-i18n="chaos.modeLabel">Track</span>
-            <div class="segmented" id="chaos-mode" role="radiogroup" aria-labelledby="chaos-mode-label">
-              <button type="button" role="radio" data-track="dst" aria-checked="true" data-i18n="chaos.modeDst">Deterministic Chaos (DST)</button>
-              <button type="button" role="radio" data-track="k8s" aria-checked="false" data-i18n="chaos.modeK8s">Kubernetes S3 Chaos</button>
-            </div>
-          </div>
-          <div class="field" id="chaos-date-field">
-            <label class="field-label" for="dst-date" data-i18n="chaos.dateLabel">Date</label>
-            <span class="select"><select id="dst-date"></select></span>
-          </div>
-          <div class="suite-top-actions">
-            <a class="btn btn-outline btn-sm dir-flip" id="chaos-repo-link" href="https://github.com/rustfs/dst" target="_blank" rel="noopener noreferrer">
-              <span id="chaos-repo-label">Open rustfs/dst</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h10v10M18 6L6 18"/></svg>
-            </a>
-          </div>
-        </div>
-
-        <!-- DST Track -->
-        <div id="chaos-track-dst">
-          <div class="suite-intro">
-            <p class="eyebrow" id="dst-eyebrow"></p>
-            <h2 class="suite-title" id="dst-title"></h2>
-            <p class="lede" id="dst-lede"></p>
-          </div>
-          <div class="tiles" id="dst-tiles"></div>
-
-          <section class="block" aria-labelledby="dst-cases-heading">
-            <div class="block-head">
-              <h2 class="block-title" id="dst-cases-heading" data-i18n="chaos.casesHeading">Deterministic chaos invariants</h2>
-            </div>
-            <div id="dst-case-table" class="table-wrap"></div>
-          </section>
-
-          <section class="block" aria-labelledby="dst-runs-heading">
-            <div class="block-head">
-              <h2 class="block-title" id="dst-runs-heading" data-i18n="chaos.runsHeading">Simulation runs</h2>
-            </div>
-            <div id="dst-suite-table" class="table-wrap"></div>
-          </section>
-        </div>
-
-        <!-- Kubernetes S3Chaos Track -->
-        <div id="chaos-track-k8s" hidden>
+        <div class="suite-top">
           <div class="suite-intro">
             <p class="eyebrow" data-i18n="chaos.k8sEyebrow">Kubernetes Fault Injection · rustfs/s3chaos</p>
             <h2 class="suite-title" data-i18n="chaos.k8sTitle">Live Cluster Fault Injection &amp; S3 Protocol Verification</h2>
             <p class="lede" data-i18n="chaos.k8sLede"></p>
           </div>
-
-          <div class="status-banner">
-            <i class="status-sq status-sq-info" aria-hidden="true"></i>
-            <div>
-              <p class="status-banner-label" data-i18n="chaos.k8sStatusLabel">Live telemetry status</p>
-              <p class="status-banner-value" data-i18n="chaos.k8sStatusValue"></p>
-            </div>
+          <div class="suite-top-actions">
+            <a class="btn btn-outline btn-sm dir-flip" href="https://github.com/rustfs/s3chaos" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="chaos.k8sRepoLink">Open rustfs/s3chaos</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h10v10M18 6L6 18"/></svg>
+            </a>
           </div>
+        </div>
 
-          <section class="block" aria-labelledby="k8s-matrix-heading">
-            <div class="block-head">
-              <h2 class="block-title" id="k8s-matrix-heading" data-i18n="chaos.k8sMatrixHeading">Fault &amp; compatibility scenarios</h2>
-            </div>
-            <div id="k8s-scenario-table" class="table-wrap"></div>
-          </section>
+        <div class="status-banner">
+          <i class="status-sq status-sq-info" aria-hidden="true"></i>
+          <div>
+            <p class="status-banner-label" data-i18n="chaos.k8sStatusLabel">Live telemetry status</p>
+            <p class="status-banner-value" data-i18n="chaos.k8sStatusValue"></p>
+          </div>
+        </div>
 
-          <section class="block" aria-labelledby="k8s-run-heading">
-            <div class="block-head">
-              <h2 class="block-title" id="k8s-run-heading" data-i18n="chaos.k8sRunHeading">Run S3Chaos on a Kubernetes test cluster</h2>
+        <section class="block" aria-labelledby="k8s-matrix-heading">
+          <div class="block-head">
+            <h2 class="block-title" id="k8s-matrix-heading" data-i18n="chaos.k8sMatrixHeading">Fault &amp; compatibility scenarios</h2>
+          </div>
+          <div id="k8s-scenario-table" class="table-wrap"></div>
+        </section>
+
+        <section class="block" aria-labelledby="k8s-run-heading">
+          <div class="block-head">
+            <h2 class="block-title" id="k8s-run-heading" data-i18n="chaos.k8sRunHeading">Run S3Chaos on a Kubernetes test cluster</h2>
+          </div>
+          <div class="code" dir="ltr">
+            <div class="code-bar">
+              <span class="code-name">s3chaos</span>
+              <button type="button" class="code-copy" id="s3chaos-copy" aria-label="Copy commands">
+                <svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.75 8.75h10.5v10.5H8.75zM15.25 8.75v-4H4.75v10.5h4"/></svg>
+                <svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                <span class="code-copy-label" data-i18n="perf.copy">Copy</span>
+              </button>
             </div>
-            <div class="code" dir="ltr">
-              <div class="code-bar">
-                <span class="code-name">s3chaos</span>
-                <button type="button" class="code-copy" id="s3chaos-copy" aria-label="Copy commands">
-                  <svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.75 8.75h10.5v10.5H8.75zM15.25 8.75v-4H4.75v10.5h4"/></svg>
-                  <svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-                  <span class="code-copy-label" data-i18n="perf.copy">Copy</span>
-                </button>
-              </div>
-              <pre id="s3chaos-cmd"><span class="prompt">$ </span><span class="cmd">git clone https://github.com/rustfs/s3chaos.git &amp;&amp; cd s3chaos &amp;&amp; make install</span>
+            <pre id="s3chaos-cmd"><span class="prompt">$ </span><span class="cmd">git clone https://github.com/rustfs/s3chaos.git &amp;&amp; cd s3chaos &amp;&amp; make install</span>
 <span class="prompt">$ </span><span class="cmd">s3chaos init --kind fault --target lab --context '&lt;kube-context&gt;' --storage-class '&lt;StorageClass&gt;' --image 'rustfs/rustfs:latest'</span>
 <span class="prompt">$ </span><span class="cmd">s3chaos validate fault smoke</span>
 <span class="prompt">$ </span><span class="cmd">s3chaos run fault --target lab --suite smoke</span></pre>
-            </div>
-          </section>
+          </div>
+        </section>
+      </section>
+
+      <!-- ======== TAB 6: DST (Deterministic Simulation Testing) ======== -->
+      <section id="panel-dst" class="pillar-panel" role="tabpanel" aria-labelledby="tab-dst" hidden>
+        <div class="suite-top">
+          <div class="suite-intro">
+            <p class="eyebrow" id="dst-eyebrow">Deterministic Simulation Testing · reports/dst</p>
+            <h2 class="suite-title" id="dst-title">Deterministic Crash &amp; Fault-Replay Verification</h2>
+            <p class="lede" id="dst-lede"></p>
+          </div>
+          <div class="suite-top-actions">
+            <a class="btn btn-outline btn-sm dir-flip" href="https://github.com/rustfs/dst" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="dst.repoLink">Open rustfs/dst</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h10v10M18 6L6 18"/></svg>
+            </a>
+          </div>
         </div>
+
+        <div class="suite-toolbar">
+          <div class="field">
+            <label class="field-label" for="dst-date" data-i18n="dst.dateLabel">Date</label>
+            <span class="select"><select id="dst-date"></select></span>
+          </div>
+          <div class="field">
+            <span class="field-label" id="dst-filter-label" data-i18n="dst.filterLabel">Status</span>
+            <div class="segmented" id="dst-filter" role="radiogroup" aria-labelledby="dst-filter-label">
+              <button type="button" role="radio" data-filter="all" aria-checked="true" data-i18n="dst.filterAll">All</button>
+              <button type="button" role="radio" data-filter="pass" aria-checked="false" data-i18n="dst.filterPass">Passed</button>
+              <button type="button" role="radio" data-filter="fail" aria-checked="false" data-i18n="dst.filterFail">Failed / Other</button>
+            </div>
+          </div>
+          <div class="field field-grow">
+            <label class="field-label" for="dst-search" data-i18n="dst.searchLabel">Search</label>
+            <input type="search" class="text-input" id="dst-search" placeholder="Filter invariants...">
+          </div>
+        </div>
+
+        <div class="tiles" id="dst-tiles"></div>
+        <div class="outcome-bar-wrap" id="dst-bar"></div>
+
+        <section class="block" aria-labelledby="dst-cases-heading">
+          <div class="block-head">
+            <h2 class="block-title" id="dst-cases-heading" data-i18n="dst.casesHeading">Deterministic simulation invariants</h2>
+          </div>
+          <div id="dst-case-table" class="table-wrap"></div>
+        </section>
+
+        <section class="block" aria-labelledby="dst-runs-heading">
+          <div class="block-head">
+            <h2 class="block-title" id="dst-runs-heading" data-i18n="dst.runsHeading">Simulation runs</h2>
+          </div>
+          <div id="dst-suite-table" class="table-wrap"></div>
+        </section>
       </section>
 
       <!-- ======== TAB 4: AUTO-TESTING ======== -->

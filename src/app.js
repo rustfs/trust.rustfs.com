@@ -4,7 +4,7 @@
 const REPO = 'https://github.com/rustfs/performance';
 const RUSTFS_WEB = 'https://rustfs.com';
 const OPS = ['get', 'put', 'mixed'];
-const TABS = ['jepsen', 'performance', 's3chaos', 'autotesting', 'fuzz'];
+const TABS = ['performance', 'fuzz', 'jepsen', 'autotesting', 's3chaos', 'dst'];
 
 const PRODUCT_NAV = [
   {
@@ -179,7 +179,7 @@ let lastModalTrigger = null;
 let lastPdfTrigger = null;
 
 const state = {
-  tab: 'jepsen',
+  tab: 'performance',
   perfMode: 'report', // report | compare | trends
   op: { report: 'get', compare: 'get', trends: 'get' },
   kind: null,
@@ -194,8 +194,9 @@ const state = {
   jepsenDate: null,
   jepsenFilter: 'all',
   jepsenQuery: '',
-  chaosTrack: 'dst', // dst | k8s
   dstDate: null,
+  dstFilter: 'all',
+  dstQuery: '',
   autoCategory: 'ft', // ft | pf
   autoDate: null,
   autoFilter: 'all',
@@ -278,13 +279,15 @@ function applyStaticI18n() {
   $('version-copy').setAttribute('aria-label', t('perf.copyVersionAria'));
   $('jepsen-search').placeholder = t('jepsen.searchPlaceholder');
   $('fuzz-search').placeholder = t('fuzz.searchPlaceholder');
+  $('dst-search').placeholder = t('dst.searchPlaceholder');
 
   const tabMap = {
-    jepsen: 'tabs.jepsen.label',
     performance: 'tabs.performance.label',
-    s3chaos: 'tabs.s3chaos.label',
-    autotesting: 'tabs.autotesting.label',
     fuzz: 'tabs.fuzz.label',
+    jepsen: 'tabs.jepsen.label',
+    autotesting: 'tabs.autotesting.label',
+    s3chaos: 'tabs.s3chaos.label',
+    dst: 'tabs.dst.label',
   };
   for (const [id, key] of Object.entries(tabMap)) {
     const btn = $(`tab-${id}`);
@@ -397,7 +400,7 @@ function renderNavigationMenus() {
     <div class="mobile-section">
       <p class="mobile-section-title">${esc(t('nav.mobileLinks'))}</p>
       <div class="mobile-links">
-        <a href="#jepsen" aria-current="page">${esc(t('nav.trust'))}</a>
+        <a href="#performance" aria-current="page">${esc(t('nav.trust'))}</a>
         <a href="${RUSTFS_WEB}/integration/">${esc(t('nav.integrations'))}</a>
         <a href="${RUSTFS_WEB}/pricing/">${esc(t('nav.pricing'))}</a>
         <a href="https://github.com/rustfs/rustfs" target="_blank" rel="noopener noreferrer">${esc(t('nav.github'))}</a>
@@ -477,11 +480,12 @@ function renderFooter() {
     </div>
     <nav aria-labelledby="f-trust">
       <h2 id="f-trust">${esc(t('footer.colTrust'))}</h2>
-      <a href="#jepsen">${esc(t('footer.trustLinks.jepsen'))}</a>
       <a href="#performance">${esc(t('footer.trustLinks.performance'))}</a>
-      <a href="#s3chaos">${esc(t('footer.trustLinks.s3chaos'))}</a>
-      <a href="#autotesting">${esc(t('footer.trustLinks.autotesting'))}</a>
       <a href="#fuzz">${esc(t('footer.trustLinks.fuzz'))}</a>
+      <a href="#jepsen">${esc(t('footer.trustLinks.jepsen'))}</a>
+      <a href="#autotesting">${esc(t('footer.trustLinks.autotesting'))}</a>
+      <a href="#s3chaos">${esc(t('footer.trustLinks.s3chaos'))}</a>
+      <a href="#dst">${esc(t('footer.trustLinks.dst'))}</a>
       <a href="${REPO}/tree/main/reports" target="_blank" rel="noopener noreferrer">${esc(t('footer.trustLinks.rawReports'))}</a>
       <button type="button" class="footer-link-btn" id="footer-pdf-link">${esc(t('footer.trustLinks.downloadPdf'))}</button>
     </nav>
@@ -760,14 +764,18 @@ function bindViews() {
     });
   });
 
-  // S3 Chaos controls
-  $('chaos-mode').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-track]');
-    if (!btn) return;
-    state.chaosTrack = btn.dataset.track;
-    commit();
-  });
+  // DST controls
   $('dst-date').addEventListener('change', e => { state.dstDate = e.target.value; commit(); });
+  $('dst-filter').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-filter]');
+    if (!btn) return;
+    state.dstFilter = btn.dataset.filter;
+    renderDst();
+  });
+  $('dst-search').addEventListener('input', e => {
+    state.dstQuery = e.target.value.trim().toLowerCase();
+    renderDst();
+  });
 
   // Auto-testing controls
   $('auto-lane').addEventListener('click', e => {
@@ -843,12 +851,12 @@ function stepReport(dir) {
   if (next) { state.id = next.id; commit(); }
 }
 
-/* ---------------- Routing (New 5-Tab + Legacy Hash Aliases) ---------------- */
+/* ---------------- Routing (6-Tab + Legacy Hash Aliases) ---------------- */
 
 function applyRoute() {
-  const raw = (location.hash || '#jepsen').slice(1);
+  const raw = (location.hash || '#performance').slice(1);
   const [rawName, query] = raw.split('?');
-  const name = (rawName || 'jepsen').toLowerCase();
+  const name = (rawName || 'performance').toLowerCase();
   const p = new URLSearchParams(query || '');
 
   // Optional ?lang= in hash
@@ -863,10 +871,7 @@ function applyRoute() {
   }
 
   // Map primary + legacy hashes
-  if (name === 'jepsen' || name === 'jespen') {
-    state.tab = 'jepsen';
-    if (p.get('date')) state.jepsenDate = p.get('date');
-  } else if (name === 'performance' || name === 'report' || name === 'compare' || name === 'trends') {
+  if (name === 'performance' || name === 'report' || name === 'compare' || name === 'trends') {
     state.tab = 'performance';
     if (name === 'compare' || name === 'trends' || name === 'report') state.perfMode = name;
     else if (['report', 'compare', 'trends'].includes(p.get('mode'))) state.perfMode = p.get('mode');
@@ -886,19 +891,22 @@ function applyRoute() {
       if (METRICS[p.get('metric')]) state.tMetric = p.get('metric');
       if (p.get('size')) state.tSize = p.get('size');
     }
-  } else if (name === 's3chaos' || name === 's3-chaos' || name === 'chaos' || name === 'dst') {
-    state.tab = 's3chaos';
-    if (name === 'chaos' || p.get('track') === 'k8s') state.chaosTrack = 'k8s';
-    else state.chaosTrack = 'dst';
-    if (p.get('date')) state.dstDate = p.get('date');
+  } else if (name === 'fuzz' || name === 'security') {
+    state.tab = 'fuzz';
+  } else if (name === 'jepsen' || name === 'jespen') {
+    state.tab = 'jepsen';
+    if (p.get('date')) state.jepsenDate = p.get('date');
   } else if (name === 'autotesting' || name === 'auto-testing' || name === 'tests' || name === 'smoke-testing') {
     state.tab = 'autotesting';
     if (['ft', 'pf'].includes(p.get('category'))) state.autoCategory = p.get('category');
     if (p.get('date')) state.autoDate = p.get('date');
-  } else if (name === 'fuzz' || name === 'security') {
-    state.tab = 'fuzz';
+  } else if (name === 'dst' || ((name === 's3chaos' || name === 's3-chaos') && p.get('track') === 'dst')) {
+    state.tab = 'dst';
+    if (p.get('date')) state.dstDate = p.get('date');
+  } else if (name === 's3chaos' || name === 's3-chaos' || name === 'chaos') {
+    state.tab = 's3chaos';
   } else {
-    state.tab = 'jepsen';
+    state.tab = 'performance';
   }
 
   render();
@@ -925,9 +933,8 @@ function writeHash() {
       p.set('metric', state.tMetric);
       if (state.tSize) p.set('size', state.tSize);
     }
-  } else if (state.tab === 's3chaos') {
-    p.set('track', state.chaosTrack);
-    if (state.chaosTrack === 'dst' && state.dstDate) p.set('date', state.dstDate);
+  } else if (state.tab === 'dst') {
+    if (state.dstDate) p.set('date', state.dstDate);
   } else if (state.tab === 'autotesting') {
     p.set('category', state.autoCategory);
     if (state.autoDate) p.set('date', state.autoDate);
@@ -943,7 +950,7 @@ function commit() {
 }
 
 function render() {
-  // Update 5-tab selection
+  // Update 6-tab selection
   TABS.forEach(tab => {
     const btn = $(`tab-${tab}`);
     const panel = $(`panel-${tab}`);
@@ -961,11 +968,12 @@ function render() {
   const tabTitle = t(`tabs.${state.tab}.label`);
   document.title = t('meta.titleWithTab', { tab: tabTitle });
 
-  if (state.tab === 'jepsen') renderJepsen();
-  else if (state.tab === 'performance') renderPerformance();
-  else if (state.tab === 's3chaos') renderS3Chaos();
-  else if (state.tab === 'autotesting') renderAutoTesting();
+  if (state.tab === 'performance') renderPerformance();
   else if (state.tab === 'fuzz') renderFuzz();
+  else if (state.tab === 'jepsen') renderJepsen();
+  else if (state.tab === 'autotesting') renderAutoTesting();
+  else if (state.tab === 's3chaos') renderS3Chaos();
+  else if (state.tab === 'dst') renderDst();
 }
 
 /* ---------------- Data & Formatting Helpers ---------------- */
@@ -2071,106 +2079,142 @@ function renderTrends() {
   $('trend-table').innerHTML = `<table><thead><tr><th scope="col">${esc(t('perf.dateCol'))}</th><th class="num" scope="col">${esc(cap(metricName(state.tMetric)))}<span class="sub">${m.unit}</span></th><th class="num" scope="col">${esc(t('perf.vsPrevCol'))}</th><th scope="col">${esc(t('perf.workflowCol'))}</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
 }
 
-/* ---------------- Tab 3: S3 Chaos (DST + Kubernetes S3Chaos) ---------------- */
+/* ---------------- Tab 5: S3 Chaos (Kubernetes Fault Injection) ---------------- */
 
 function renderS3Chaos() {
-  setRadios('chaos-mode', 'track', state.chaosTrack);
-  const isDst = state.chaosTrack === 'dst';
-  $('chaos-track-dst').hidden = !isDst;
-  $('chaos-track-k8s').hidden = isDst;
-  $('chaos-date-field').hidden = !isDst;
+  const scenarios = t('chaos.k8sScenarios') || [];
+  $('k8s-scenario-table').innerHTML = `<table>
+    <thead><tr>
+      <th>${esc(t('chaos.k8sColScenario'))}</th>
+      <th>${esc(t('chaos.k8sColBackend'))}</th>
+      <th>${esc(t('chaos.k8sColVerify'))}</th>
+    </tr></thead>
+    <tbody>${scenarios.map(s => `
+      <tr>
+        <td><strong>${esc(s.name)}</strong><br><span class="mono-id" style="color:var(--muted)">${ltr(s.id)}</span></td>
+        <td class="mono-id">${ltr(s.backend)}</td>
+        <td class="wrap-cell">${esc(s.verify)}</td>
+      </tr>
+    `).join('')}</tbody>
+  </table>`;
+}
 
-  const repoLink = $('chaos-repo-link');
-  repoLink.href = isDst ? 'https://github.com/rustfs/dst' : 'https://github.com/rustfs/s3chaos';
-  $('chaos-repo-label').textContent = isDst ? t('chaos.dstRepoLink') : t('chaos.k8sRepoLink');
+/* ---------------- Tab 6: DST (Deterministic Simulation Testing) ---------------- */
 
-  if (isDst) {
-    $('dst-eyebrow').textContent = t('chaos.dstEyebrow');
-    $('dst-title').textContent = t('chaos.dstTitle');
-    $('dst-lede').textContent = t('chaos.dstLede');
+function renderDst() {
+  $('dst-eyebrow').textContent = t('dst.eyebrow');
+  $('dst-title').textContent = t('dst.title');
+  $('dst-lede').textContent = t('dst.lede');
+  setRadios('dst-filter', 'filter', state.dstFilter);
 
-    const list = testResults.filter(r => r.category === 'dst').slice().sort((a, b) => b.date.localeCompare(a.date));
-    const sel = $('dst-date');
-    sel.innerHTML = list.length
-      ? list.map(r => `<option value="${esc(r.date)}">${esc(r.date)}</option>`).join('')
-      : `<option value="">${esc(t('common.noReports'))}</option>`;
-    if (!state.dstDate || !list.some(r => r.date === state.dstDate)) {
-      state.dstDate = list[0]?.date || null;
-    }
-    if (state.dstDate) sel.value = state.dstDate;
-
-    const report = list.find(r => r.date === state.dstDate);
-    if (!report) {
-      $('dst-tiles').innerHTML = '';
-      $('dst-case-table').innerHTML = `<p class="table-empty">${esc(t('common.noLaneReport'))}</p>`;
-      $('dst-suite-table').innerHTML = `<p class="table-empty">${esc(t('common.noSuiteReports'))}</p>`;
-      return;
-    }
-
-    const sections = report.sections || [];
-    const passRuns = sections.filter(s => s.result === 'PASS').length;
-    const failRuns = sections.filter(s => s.result === 'FAIL').length;
-    const totalCasesPassed = sections.reduce((sum, s) => sum + (s.cases?.filter(c => c.status === 'PASS').length || s.case_counts?.PASS || 0), 0);
-
-    $('dst-tiles').innerHTML = [
-      tile({
-        label: t('chaos.tilePass'),
-        value: `<span class="up">${passRuns}</span>`,
-        foot: t('chaos.dstFootTotal', { n: sections.length }),
-      }),
-      tile({
-        label: t('chaos.tileFail'),
-        value: `<span class="${failRuns ? 'down' : 'up'}">${failRuns}</span>`,
-        foot: failRuns === 0 ? t('chaos.dstFootAllPass', { date: report.date }) : report.date,
-      }),
-      tile({
-        label: t('chaos.tileCases'),
-        value: String(totalCasesPassed),
-        foot: esc(sections[0]?.suite || 'production-ecstore'),
-      }),
-      tile({
-        label: t('chaos.tileDays'),
-        value: String(list.length),
-        foot: list.length ? t('perf.toDate', { from: list[list.length - 1].date, to: list[0].date }) : '—',
-      }),
-    ].join('');
-
-    // Show the latest run's deduplicated invariants cleanly
-    const latestSection = sections[sections.length - 1] || sections[0];
-    const cases = latestSection?.cases || [];
-    $('dst-case-table').innerHTML = `<table>
-      <thead><tr>
-        <th>${esc(t('common.colCase'))}</th>
-        <th>${esc(t('common.colDetail'))}</th>
-        <th>${esc(t('common.colResult'))}</th>
-      </tr></thead>
-      <tbody>${cases.length ? cases.map(c => `
-        <tr>
-          <td class="mono-id">${ltr(c.case)}</td>
-          <td class="wrap-cell">${esc(c.name)}</td>
-          <td>${statusBadge(c.status)}</td>
-        </tr>
-      `).join('') : `<tr><td colspan="3">${esc(t('common.noCaseResults'))}</td></tr>`}</tbody>
-    </table>`;
-
-    $('dst-suite-table').innerHTML = suiteRunsTable(sections.slice().reverse());
-  } else {
-    const scenarios = t('chaos.k8sScenarios') || [];
-    $('k8s-scenario-table').innerHTML = `<table>
-      <thead><tr>
-        <th>${esc(t('chaos.k8sColScenario'))}</th>
-        <th>${esc(t('chaos.k8sColBackend'))}</th>
-        <th>${esc(t('chaos.k8sColVerify'))}</th>
-      </tr></thead>
-      <tbody>${scenarios.map(s => `
-        <tr>
-          <td><strong>${esc(s.name)}</strong><br><span class="mono-id" style="color:var(--muted)">${ltr(s.id)}</span></td>
-          <td class="mono-id">${ltr(s.backend)}</td>
-          <td class="wrap-cell">${esc(s.verify)}</td>
-        </tr>
-      `).join('')}</tbody>
-    </table>`;
+  const list = testResults.filter(r => r.category === 'dst').slice().sort((a, b) => b.date.localeCompare(a.date));
+  const sel = $('dst-date');
+  sel.innerHTML = list.length
+    ? list.map(r => `<option value="${esc(r.date)}">${esc(r.date)}</option>`).join('')
+    : `<option value="">${esc(t('common.noReports'))}</option>`;
+  if (!state.dstDate || !list.some(r => r.date === state.dstDate)) {
+    state.dstDate = list[0]?.date || null;
   }
+  if (state.dstDate) sel.value = state.dstDate;
+
+  const report = list.find(r => r.date === state.dstDate);
+  if (!report) {
+    $('dst-tiles').innerHTML = '';
+    $('dst-bar').innerHTML = '';
+    $('dst-case-table').innerHTML = `<p class="table-empty">${esc(t('common.noLaneReport'))}</p>`;
+    $('dst-suite-table').innerHTML = `<p class="table-empty">${esc(t('common.noSuiteReports'))}</p>`;
+    return;
+  }
+
+  const sections = report.sections || [];
+  const passRuns = sections.filter(s => s.result === 'PASS').length;
+  const failRuns = sections.filter(s => s.result !== 'PASS').length;
+  const dayCasesPass = sections.reduce((sum, s) => sum + (s.cases?.filter(c => c.status === 'PASS').length || s.case_counts?.PASS || 0), 0);
+  const dayCasesFail = sections.reduce((sum, s) => sum + (s.cases?.filter(c => c.status === 'FAIL').length || s.case_counts?.FAIL || 0), 0);
+  const dayCasesTotal = sections.reduce((sum, s) => sum + (s.cases?.length || s.case_count || 0), 0);
+  const dayCasesOther = Math.max(0, dayCasesTotal - dayCasesPass - dayCasesFail);
+  const passRate = dayCasesTotal ? Math.round((dayCasesPass / dayCasesTotal) * 100) : 0;
+
+  const totalAllRuns = list.reduce((sum, r) => sum + (r.sections?.length || 0), 0);
+  const totalAllPass = list.reduce((sum, r) => sum + (r.sections?.filter(s => s.result === 'PASS').length || 0), 0);
+  const latestSection = sections[sections.length - 1] || sections[0];
+  const latestCases = latestSection?.cases || [];
+
+  $('dst-tiles').innerHTML = [
+    tile({
+      label: t('dst.tilePass'),
+      value: `<span class="up">${passRuns}</span>`,
+      foot: t('dst.footTotal', { n: sections.length }),
+    }),
+    tile({
+      label: t('dst.tileFail'),
+      value: `<span class="${failRuns ? 'down' : 'up'}">${failRuns}</span>`,
+      foot: failRuns === 0 ? t('dst.footAllPass', { date: report.date }) : report.date,
+    }),
+    tile({
+      label: t('dst.tileCases'),
+      value: String(dayCasesPass),
+      foot: t('dst.invariantsFoot', { suite: latestSection?.suite || 'production-ecstore', n: latestCases.length }),
+    }),
+    tile({
+      label: t('dst.tileDays'),
+      value: String(list.length),
+      foot: list.length
+        ? t('dst.cumulativeFoot', { from: list[list.length - 1].date, to: list[0].date, pass: totalAllPass, total: totalAllRuns })
+        : '—',
+    }),
+  ].join('');
+
+  if (dayCasesTotal > 0) {
+    const pW = ((dayCasesPass / dayCasesTotal) * 100).toFixed(2);
+    const fW = ((dayCasesFail / dayCasesTotal) * 100).toFixed(2);
+    const oW = ((dayCasesOther / dayCasesTotal) * 100).toFixed(2);
+    $('dst-bar').innerHTML = `
+      <div class="outcome-bar-meta">
+        <span>${esc(t('dst.progressLabel', { pass: dayCasesPass, fail: dayCasesFail, other: dayCasesOther }))}</span>
+        <span>${ltr(t('dst.pctFormat', { rate: passRate }))}</span>
+      </div>
+      <div class="outcome-bar" role="img" aria-label="${esc(t('dst.progressLabel', { pass: dayCasesPass, fail: dayCasesFail, other: dayCasesOther }))}">
+        ${dayCasesPass ? `<div class="outcome-seg-pass" style="width:${pW}%"></div>` : ''}
+        ${dayCasesFail ? `<div class="outcome-seg-fail" style="width:${fW}%"></div>` : ''}
+        ${dayCasesOther ? `<div class="outcome-seg-other" style="width:${oW}%"></div>` : ''}
+      </div>
+    `;
+  } else {
+    $('dst-bar').innerHTML = '';
+  }
+
+  const descMap = t('dst.caseDescriptions');
+  const mappedCases = latestCases.map(c => {
+    const desc = (descMap && typeof descMap === 'object' && descMap[c.case]) ? descMap[c.case] : c.name;
+    return { ...c, desc };
+  });
+  const filtered = mappedCases.filter(item => {
+    if (state.dstFilter === 'pass' && item.status !== 'PASS') return false;
+    if (state.dstFilter === 'fail' && item.status === 'PASS') return false;
+    if (state.dstQuery) {
+      const hay = `${item.case} ${item.desc} ${item.status}`.toLowerCase();
+      if (!hay.includes(state.dstQuery)) return false;
+    }
+    return true;
+  });
+
+  $('dst-case-table').innerHTML = `<table>
+    <thead><tr>
+      <th>${esc(t('common.colCase'))}</th>
+      <th>${esc(t('common.colDetail'))}</th>
+      <th>${esc(t('common.colResult'))}</th>
+    </tr></thead>
+    <tbody>${filtered.length ? filtered.map(c => `
+      <tr>
+        <td class="mono-id">${ltr(c.case)}</td>
+        <td class="wrap-cell">${esc(c.desc)}</td>
+        <td>${statusBadge(c.status)}</td>
+      </tr>
+    `).join('') : `<tr><td colspan="3">${esc(t('dst.noMatchingCases'))}</td></tr>`}</tbody>
+  </table>`;
+
+  $('dst-suite-table').innerHTML = suiteRunsTable(sections.slice().reverse());
 }
 
 /* ---------------- Tab 4: Auto-testing ---------------- */
@@ -2531,10 +2575,10 @@ async function exportTrustPdfPreview() {
           <thead><tr><th>${esc(t('common.colSuite'))}</th><th>${esc(t('perf.dateCol'))}</th><th class="num">${esc(t('common.status.PASS'))}</th><th class="num">${esc(t('common.status.FAIL'))}</th><th>${esc(t('common.colDetail'))}</th></tr></thead>
           <tbody>
             <tr><td>Jepsen (expansion-gate)</td><td class="mono-id">${ltr(jSum.date)}</td><td class="num">${jSum.casePass}</td><td class="num">${jSum.caseFail}</td><td class="wrap-cell">${esc(t('jepsen.progressLabel', { pass: jSum.casePass, fail: jSum.caseFail, other: jSum.caseOther }))}</td></tr>
-            <tr><td>DST (production-ecstore)</td><td class="mono-id">${ltr(dSum.date)}</td><td class="num">${dSum.runPass}</td><td class="num">${dSum.runFail}</td><td class="wrap-cell">${dSum.casePass} / ${dSum.cases}</td></tr>
             <tr><td>Auto-testing (ft)</td><td class="mono-id">${ltr(fSum.date)}</td><td class="num">${fSum.suitePass}</td><td class="num">${fSum.suiteFail}</td><td class="wrap-cell">${esc(t('auto.partialFoot', { reported: fSum.suites, date: fSum.date }))}</td></tr>
             <tr><td>Auto-testing (pf)</td><td class="mono-id">${ltr(pSum.date)}</td><td class="num">${pSum.runPass}</td><td class="num">${pSum.runFail}</td><td class="wrap-cell">${pSum.runPass} / ${pSum.runs}</td></tr>
             <tr><td>S3 Chaos (Kubernetes)</td><td class="mono-id">—</td><td class="num">—</td><td class="num">—</td><td class="wrap-cell">${esc(t('chaos.k8sStatusValue'))}</td></tr>
+            <tr><td>DST (production-ecstore)</td><td class="mono-id">${ltr(dSum.date)}</td><td class="num">${dSum.runPass}</td><td class="num">${dSum.runFail}</td><td class="wrap-cell">${dSum.casePass} / ${dSum.cases}</td></tr>
           </tbody>
         </table>
       </div>

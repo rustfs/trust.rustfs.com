@@ -548,7 +548,7 @@ h1.hero-headline {
   text-align: center;
 }
 
-/* ---------- Primary 5-Tab Bar (Exact Wireframe Geometry) ---------- */
+/* ---------- Primary 6-Tab Bar ---------- */
 .pillar-tabs-wrap {
   margin-top: 36px;
   width: 100%;
@@ -568,7 +568,7 @@ h1.hero-headline {
   position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   flex: 0 0 auto;
-  min-width: 138px; height: 48px; padding: 0 22px;
+  min-width: 118px; height: 48px; padding: 0 20px;
   background: var(--surface);
   border: 0;
   border-inline-start: 1px solid var(--strong);
@@ -1076,7 +1076,7 @@ h2.modal-title {
   .hero-bar { flex-direction: column; align-items: stretch; }
   .hero-stats { justify-content: space-between; }
   .hero-actions { justify-content: flex-start; }
-  .pillar-tab { min-width: 118px; padding: 0 16px; font-size: 14px; }
+  .pillar-tab { min-width: 98px; padding: 0 14px; font-size: 14px; }
 }
 @media (max-width: 767px) {
   .trust-hero { padding-top: 32px; }

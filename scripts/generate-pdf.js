@@ -313,7 +313,7 @@ function generateTrustPdf(reports, testResults, outPath) {
   pdf.y -= 18;
 
   pdf.paragraph(
-    'Scale-qualified up to 256 nodes x 16 drives (4,096 drives) multi-pool clusters. Live verification tracks below compile daily public artifacts from github.com/rustfs/performance across Jepsen consistency (including Hot Expansion Beta), Warp object storage benchmarks (4x4 NVMe nightly & release), S3 Chaos and DST, Auto-testing, and 33 cargo-fuzz harnesses. Figures are reported as recorded without cross-hardware normalization.',
+    'Scale-qualified up to 256 nodes x 16 drives (4,096 drives) multi-pool clusters. Live verification tracks below compile daily public artifacts from github.com/rustfs/performance across Performance benchmarks (4x4 NVMe nightly & release), 33 cargo-fuzz harnesses, Jepsen consistency (including Hot Expansion Beta), Auto-testing, S3 Chaos, and Deterministic Simulation Testing (DST). Figures are reported as recorded without cross-hardware normalization.',
   );
 
   // Section 1: Scale & Overview KPIs
@@ -401,7 +401,7 @@ function generateTrustPdf(reports, testResults, outPath) {
     ? `${jepsen.casePass} PASS, ${jepsen.caseFail} FAIL, ${jepsen.caseOther} OTHER (${jepsen.caseTotal})`
     : `${jepsen.casePass} PASS, ${jepsen.caseFail} FAIL (${jepsen.caseTotal})`;
 
-  pdf.sectionHeader(3, 'Daily Reliability Suites (Jepsen, S3 Chaos / DST & Auto-testing)');
+  pdf.sectionHeader(3, 'Daily Reliability Suites (Jepsen, Auto-testing, S3 Chaos & DST)');
   pdf.table(
     [
       { label: 'TRACK', w: 120 },
@@ -417,13 +417,6 @@ function generateTrustPdf(reports, testResults, outPath) {
         String(jepsen.days),
         `${jepsen.pass} PASS / ${jepsen.fail} FAIL`,
         jepsenCasesSummary,
-      ],
-      [
-        'DST (ecstore)',
-        dst.date,
-        String(dst.days),
-        `${dst.runPass}/${dst.runs} runs PASS`,
-        `${dst.casePass}/${dst.caseTotal} cases PASS`,
       ],
       [
         'Auto-testing (FT)',
@@ -445,6 +438,13 @@ function generateTrustPdf(reports, testResults, outPath) {
         '-',
         '6 fault domains',
         'github.com/rustfs/s3chaos',
+      ],
+      [
+        'DST (ecstore)',
+        dst.date,
+        String(dst.days),
+        `${dst.runPass}/${dst.runs} runs PASS`,
+        `${dst.casePass}/${dst.caseTotal} cases PASS`,
       ],
     ],
   );
