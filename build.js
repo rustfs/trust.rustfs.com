@@ -257,18 +257,48 @@ function parseReport(text, filename) {
 }
 
 function buildReports(dir = REPORTS_DIR) {
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort();
-  const reports = [];
-  for (const f of files) {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8');
-    const report = parseReport(text, f);
-    if (!report.get.length && !report.put.length) {
-      console.log(`  skip  ${f}: no GET/PUT table`);
-      continue;
-    }
-    reports.push(report);
-    console.log(`  ok    ${f}  GET:${report.get.length} PUT:${report.put.length} MIXED:${report.mixed.length}  ${report.kind}`);
+  // Benchmark index sources: root-level reports/*.md plus the performance
+  // category reports/pf/*.md where the fleet pipelines publish nightly runs.
+  // Other category dirs (ft/jespen/dst) hold functional daily reports and
+  // stay in test-results.json only. Root copies win when both exist for the
+  // same date, unless the root copy has no benchmark tables.
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const candidates = [];
+  for (const entry of entries.filter(e => e.isFile() && e.name.endsWith('.md')).map(e => e.name).sort()) {
+    candidates.push({ rel: entry, base: entry, root: true });
   }
+  const pfDir = path.join(dir, 'pf');
+  if (fs.existsSync(pfDir)) {
+    for (const name of fs.readdirSync(pfDir).filter(f => f.endsWith('.md')).sort()) {
+      candidates.push({ rel: path.join('pf', name), base: name, root: false });
+    }
+  }
+  const byId = new Map();
+  for (const candidate of candidates) {
+    const id = candidate.base.replace(/\.md$/, '');
+    if (!byId.has(id)) byId.set(id, []);
+    byId.get(id).push(candidate);
+  }
+  const reports = [];
+  for (const [id, group] of byId) {
+    const parsed = group.map(candidate => {
+      const text = fs.readFileSync(path.join(dir, candidate.rel), 'utf8');
+      return { candidate, report: parseReport(text, candidate.base) };
+    });
+    const usable = parsed.find(item => item.report.get.length || item.report.put.length);
+    const chosen = usable || parsed[0];
+    const { report, candidate } = chosen;
+    if (usable) {
+      reports.push(report);
+      console.log(`  ok    ${candidate.rel}  GET:${report.get.length} PUT:${report.put.length} MIXED:${report.mixed.length}  ${report.kind}`);
+    } else {
+      console.log(`  skip  ${candidate.rel}: no GET/PUT table`);
+    }
+    for (const item of parsed) {
+      if (item !== chosen) console.log(`  skip  ${item.candidate.rel}: superseded by another copy of ${id}`);
+    }
+  }
+  reports.sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id.localeCompare(b.id));
   return reports;
 }
 
