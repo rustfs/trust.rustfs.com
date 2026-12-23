@@ -148,9 +148,7 @@
       statDrivesLabel: '検証済みストレージドライブ数',
       statPillarsValue: '5',
       statPillarsLabel: '検証トラック',
-      agentView: 'Agent ビュー',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'PDF レポートをダウンロード',
+      downloadPdf: 'PDF レポートをダウンロード',
       viewSource: '元レポート一覧',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: '自動テスト',
         fuzz: 'Fuzz ハーネス',
         rawReports: '元レポート（GitHub）',
+        agentView: 'Agent ビュー',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'PDF レポートをダウンロード',
       },
       companyLinks: {

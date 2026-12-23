@@ -148,9 +148,7 @@
       statDrivesLabel: 'Disques de stockage testés',
       statPillarsValue: '5',
       statPillarsLabel: 'Axes de vérification',
-      agentView: 'Vue Agent',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'Télécharger le rapport PDF',
+      downloadPdf: 'Télécharger le rapport PDF',
       viewSource: 'Rapports bruts',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: 'Tests automatisés',
         fuzz: 'Banc de fuzzing',
         rawReports: 'Sources des rapports bruts',
+        agentView: 'Vue Agent',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'Télécharger le rapport PDF',
       },
       companyLinks: {

@@ -148,9 +148,7 @@
       statDrivesLabel: '테스트된 스토리지 드라이브',
       statPillarsValue: '5',
       statPillarsLabel: '검증 트랙',
-      agentView: 'Agent 보기',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'PDF 리포트 다운로드',
+      downloadPdf: 'PDF 리포트 다운로드',
       viewSource: '원본 리포트',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: '자동 테스트',
         fuzz: 'Fuzz 하네스',
         rawReports: '원본 리포트 소스',
+        agentView: 'Agent 보기',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'PDF 리포트 다운로드',
       },
       companyLinks: {

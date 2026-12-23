@@ -148,9 +148,7 @@
       statDrivesLabel: 'Geprüfte Speicherlaufwerke',
       statPillarsValue: '5',
       statPillarsLabel: 'Prüfdisziplinen',
-      agentView: 'Agent-Ansicht',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'PDF-Bericht laden',
+      downloadPdf: 'PDF-Bericht laden',
       viewSource: 'Rohberichte',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: 'Auto-Tests',
         fuzz: 'Fuzz-Harness',
         rawReports: 'Rohberichtsquellen',
+        agentView: 'Agent-Ansicht',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'PDF-Bericht laden',
       },
       companyLinks: {

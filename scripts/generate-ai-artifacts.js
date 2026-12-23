@@ -274,18 +274,9 @@ function renderReportMarkdownBlock(report) {
   return out.join('\n');
 }
 
-function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary) {
+function renderDailyCategoryBody(entry, repoUrl, summary, headingLevel = 2) {
+  const h = '#'.repeat(headingLevel);
   const out = [];
-  out.push('---');
-  out.push(`title: "${title}"`);
-  out.push(`canonical: "${SITE_URL}/#${categoryKey === 'jespen' ? 'jepsen' : categoryKey === 'dst' ? 's3chaos' : 'autotesting'}"`);
-  out.push(`source_repo: "${repoUrl}"`);
-  out.push(`latest_date: "${summary.date || 'none'}"`);
-  out.push('license: "Apache-2.0"');
-  out.push('---');
-  out.push('');
-  out.push(`# ${title}`);
-  out.push('');
   if (!entry) {
     out.push('No daily verification reports have been published yet for this track.');
     return out.join('\n') + '\n';
@@ -297,7 +288,7 @@ function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary
   }
   out.push(`- **Verification Repository**: ${repoUrl}`);
   out.push('');
-  out.push('## Suite Runs');
+  out.push(`${h} Suite Runs`);
   out.push('');
   out.push('| Suite | Suite Verdict | Cases (Pass/Total) | Trigger | Commit |');
   out.push('| --- | --- | ---: | --- | --- |');
@@ -310,7 +301,7 @@ function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary
 
   for (const sec of entry.sections || []) {
     if (sec.cases && sec.cases.length) {
-      out.push(`## Case Details — ${sec.suite}`);
+      out.push(`${h} Case Details — ${sec.suite}`);
       out.push('');
       out.push('| Case | Status | Detail |');
       out.push('| --- | --- | --- |');
@@ -325,6 +316,22 @@ function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary
       out.push('');
     }
   }
+  return out.join('\n');
+}
+
+function renderDailyCategoryMarkdown(title, categoryKey, entry, repoUrl, summary) {
+  const out = [];
+  out.push('---');
+  out.push(`title: "${title}"`);
+  out.push(`canonical: "${SITE_URL}/#${categoryKey === 'jespen' ? 'jepsen' : categoryKey === 'dst' ? 's3chaos' : 'autotesting'}"`);
+  out.push(`source_repo: "${repoUrl}"`);
+  out.push(`latest_date: "${summary.date || 'none'}"`);
+  out.push('license: "Apache-2.0"');
+  out.push('---');
+  out.push('');
+  out.push(`# ${title}`);
+  out.push('');
+  out.push(renderDailyCategoryBody(entry, repoUrl, summary, 2));
   return out.join('\n');
 }
 
@@ -488,22 +495,27 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   );
   writeFileEnsureDir(path.join(srcDir, 'dst', 'latest.md'), dstMd);
 
+  const autoLatestDate = [ftSum.date, pfSum.date]
+    .filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .pop() || 'none';
   const autoMd = [
-    renderDailyCategoryMarkdown(
-      'RustFS Auto-testing — Functional Regression Lane (ft)',
-      'ft',
-      latestFt,
-      'https://github.com/rustfs/auto-testing',
-      ftSum,
-    ),
-    '\n---\n',
-    renderDailyCategoryMarkdown(
-      'RustFS Auto-testing — Performance Gate Lane (pf)',
-      'pf',
-      latestPf,
-      'https://github.com/rustfs/auto-testing',
-      pfSum,
-    ),
+    '---',
+    'title: "RustFS Auto-testing — Functional & Performance Gate Verification"',
+    `canonical: "${SITE_URL}/#autotesting"`,
+    'source_repo: "https://github.com/rustfs/auto-testing"',
+    `latest_date: "${autoLatestDate}"`,
+    'license: "Apache-2.0"',
+    '---',
+    '',
+    '# RustFS Auto-testing — Functional & Performance Gate Verification',
+    '',
+    '## Functional Regression Lane (ft)',
+    '',
+    renderDailyCategoryBody(latestFt, 'https://github.com/rustfs/auto-testing', ftSum, 3),
+    '## Performance Gate Lane (pf)',
+    '',
+    renderDailyCategoryBody(latestPf, 'https://github.com/rustfs/auto-testing', pfSum, 3),
   ].join('\n');
   writeFileEnsureDir(path.join(srcDir, 'autotesting', 'latest.md'), autoMd);
 

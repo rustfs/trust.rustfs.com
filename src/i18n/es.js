@@ -148,9 +148,7 @@
       statDrivesLabel: 'Discos de almacenamiento probados',
       statPillarsValue: '5',
       statPillarsLabel: 'Pilares de verificación',
-      agentView: 'Vista Agent',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'Descargar informe PDF',
+      downloadPdf: 'Descargar informe PDF',
       viewSource: 'Informes en bruto',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: 'Pruebas automatizadas',
         fuzz: 'Entorno Fuzz',
         rawReports: 'Fuentes de informes en bruto',
+        agentView: 'Vista Agent',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'Descargar informe PDF',
       },
       companyLinks: {

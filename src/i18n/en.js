@@ -148,9 +148,7 @@
       statDrivesLabel: 'Storage drives tested',
       statPillarsValue: '5',
       statPillarsLabel: 'Verification tracks',
-      agentView: 'Agent View',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'Download PDF Report',
+      downloadPdf: 'Download PDF Report',
       viewSource: 'Raw Reports',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: 'Auto-testing',
         fuzz: 'Fuzz Harness',
         rawReports: 'Raw Report Sources',
+        agentView: 'Agent View',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'Download PDF Report',
       },
       companyLinks: {

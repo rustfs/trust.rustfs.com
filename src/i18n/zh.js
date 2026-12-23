@@ -148,9 +148,7 @@
       statDrivesLabel: '实际参测硬盘总数',
       statPillarsValue: '5',
       statPillarsLabel: '核心验证体系',
-      agentView: 'Agent 视图',
-        llmsTxt: 'llms.txt',
-        downloadPdf: '下载 PDF 报告',
+      downloadPdf: '下载 PDF 报告',
       viewSource: '原始报告仓库',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: '自动化测试',
         fuzz: 'Fuzz 模糊测试',
         rawReports: '原始报告仓库',
+        agentView: 'Agent 视图',
+        llmsTxt: 'llms.txt',
         downloadPdf: '下载 PDF 报告',
       },
       companyLinks: {

@@ -1,11 +1,11 @@
 /**
  * Cloudflare Worker for trust.rustfs.com:
- * - RFC 9110 Content Negotiation:
- *     - `Accept: text/markdown` (or `text/x-markdown`) -> clean Markdown mirrors
- *     - `Accept: application/json` on `/` -> compact `/api/v1/summary.json`
+ * - RFC 9110 Content Negotiation with full quality-weight precedence:
+ *     - `Accept: application/json` vs `Accept: text/markdown` (or `text/x-markdown`) vs `text/html`
  * - Human browser fallback on virtual pillar paths (`/benchmarks/`, `/jepsen/`, `/dst/`, `/s3chaos/`, `/autotesting/`, `/fuzz/`) -> 302 to `/#<tab>`
  * - CORS (`Access-Control-Allow-Origin: *`) + `OPTIONS` preflight for browser-based AI agents
- * - RFC 8288 `Link` discovery headers + `Content-Signal` headers
+ * - RFC 8288 `Link` discovery headers + `Content-Signal` headers (suppressed on 404 HTML responses)
+ * - Accurate `x-markdown-tokens` on both `GET` and `HEAD` without returning a body on `HEAD`
  * - RFC 9727 Content-Type (`application/linkset+json`) on `/.well-known/api-catalog`
  */
 
@@ -27,7 +27,7 @@ export const DISCOVERY_LINK_HEADER = [
   '</agent/>; rel="alternate"; type="text/html"; title="Agent View"',
 ].join(', ');
 
-const TAB_TO_MARKDOWN = {
+const TAB_TO_MARKDOWN = Object.assign(Object.create(null), {
   jepsen: '/jepsen/latest.md',
   performance: '/benchmarks/latest.md',
   benchmarks: '/benchmarks/latest.md',
@@ -35,9 +35,9 @@ const TAB_TO_MARKDOWN = {
   dst: '/dst/latest.md',
   autotesting: '/autotesting/latest.md',
   fuzz: '/fuzz/index.md',
-};
+});
 
-const PATH_TO_MARKDOWN = {
+const PATH_TO_MARKDOWN = Object.assign(Object.create(null), {
   '/': '/index.md',
   '/index.html': '/index.md',
   '/benchmarks': '/benchmarks/latest.md',
@@ -52,9 +52,9 @@ const PATH_TO_MARKDOWN = {
   '/autotesting/': '/autotesting/latest.md',
   '/fuzz': '/fuzz/index.md',
   '/fuzz/': '/fuzz/index.md',
-};
+});
 
-const VIRTUAL_PATH_TO_HASH = {
+const VIRTUAL_PATH_TO_HASH = Object.assign(Object.create(null), {
   '/benchmarks': '/#performance',
   '/benchmarks/': '/#performance',
   '/jepsen': '/#jepsen',
@@ -67,7 +67,19 @@ const VIRTUAL_PATH_TO_HASH = {
   '/autotesting/': '/#autotesting',
   '/fuzz': '/#fuzz',
   '/fuzz/': '/#fuzz',
-};
+});
+
+function ownLookup(table, key) {
+  return typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : null;
+}
+
+export function isSafeSameOriginPath(pathname) {
+  if (typeof pathname !== 'string' || !pathname.startsWith('/')) return false;
+  if (pathname.includes('//') || pathname.includes('\\') || /[\u0000-\u001F\u007F]/.test(pathname)) {
+    return false;
+  }
+  return true;
+}
 
 function parseQuality(accept, targetTypes) {
   if (!accept) return 0;
@@ -81,7 +93,7 @@ function parseQuality(accept, targetTypes) {
     for (const p of params) {
       if (p.startsWith('q=')) {
         const parsed = parseFloat(p.slice(2));
-        if (Number.isFinite(parsed)) q = parsed;
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) q = parsed;
       }
     }
     if (q > best) best = q;
@@ -89,29 +101,41 @@ function parseQuality(accept, targetTypes) {
   return best;
 }
 
-export function prefersMarkdown(acceptHeader) {
-  if (!acceptHeader) return false;
+/**
+ * Determine preferred response representation respecting explicit RFC 9110 q-values.
+ * Returns 'json', 'markdown', or 'html'.
+ */
+export function negotiateFormat(acceptHeader, allowJson = false) {
+  if (!acceptHeader) return 'html';
   const mdQ = parseQuality(acceptHeader, ['text/markdown', 'text/x-markdown']);
-  if (mdQ <= 0) return false;
+  const jsonQ = allowJson ? parseQuality(acceptHeader, ['application/json']) : 0;
   const htmlQ = parseQuality(acceptHeader, ['text/html']);
-  return mdQ >= htmlQ;
+
+  if (jsonQ > 0 && jsonQ > htmlQ && jsonQ > mdQ) {
+    return 'json';
+  }
+  if (mdQ > 0 && mdQ >= htmlQ && mdQ >= jsonQ) {
+    return 'markdown';
+  }
+  return 'html';
+}
+
+export function prefersMarkdown(acceptHeader, allowJson = false) {
+  return negotiateFormat(acceptHeader, allowJson) === 'markdown';
 }
 
 export function prefersJson(acceptHeader) {
-  if (!acceptHeader) return false;
-  const jsonQ = parseQuality(acceptHeader, ['application/json']);
-  if (jsonQ <= 0) return false;
-  const htmlQ = parseQuality(acceptHeader, ['text/html']);
-  const mdQ = parseQuality(acceptHeader, ['text/markdown', 'text/x-markdown']);
-  return jsonQ > htmlQ && jsonQ > mdQ;
+  return negotiateFormat(acceptHeader, true) === 'json';
 }
 
 export function resolveMarkdownTarget(url) {
+  if (!isSafeSameOriginPath(url.pathname)) return null;
   const tab = (url.searchParams.get('tab') || '').trim().toLowerCase();
-  if (url.pathname === '/' && tab && TAB_TO_MARKDOWN[tab]) {
-    return TAB_TO_MARKDOWN[tab];
+  if ((url.pathname === '/' || url.pathname === '/index.html') && tab) {
+    const tabTarget = ownLookup(TAB_TO_MARKDOWN, tab);
+    if (tabTarget) return tabTarget;
   }
-  return PATH_TO_MARKDOWN[url.pathname] || null;
+  return ownLookup(PATH_TO_MARKDOWN, url.pathname);
 }
 
 function applyCors(headers) {
@@ -134,10 +158,18 @@ function estimateTokens(bytes) {
   return String(Math.max(1, Math.ceil(bytes / 4)));
 }
 
-async function decorateMarkdownResponse(assetResp, canonicalPath) {
+async function fetchMarkdownAndDecorate(env, assetUrl, method, canonicalPath) {
+  // Always fetch GET from ASSETS when calculating exact byte length for HEAD token parity
+  const assetResp = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: 'GET' }));
+  if (!assetResp.ok) {
+    return method === 'HEAD'
+      ? new Response(null, { status: assetResp.status, headers: assetResp.headers })
+      : assetResp;
+  }
   const body = await assetResp.arrayBuffer();
   const headers = new Headers(assetResp.headers);
   headers.set('Content-Type', 'text/markdown; charset=utf-8');
+  headers.set('Content-Length', String(body.byteLength));
   headers.set('Vary', 'Accept');
   headers.set('Content-Signal', CONTENT_SIGNAL);
   headers.set('x-markdown-tokens', estimateTokens(body.byteLength));
@@ -146,7 +178,7 @@ async function decorateMarkdownResponse(assetResp, canonicalPath) {
     headers.set('Content-Location', canonicalPath);
   }
   applyCors(headers);
-  return new Response(body, { status: assetResp.status, headers });
+  return new Response(method === 'HEAD' ? null : body, { status: assetResp.status, headers });
 }
 
 export default {
@@ -157,6 +189,11 @@ export default {
     // 0. CORS preflight for browser-resident AI agents & playgrounds
     if (method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    // Reject malformed paths with leading //, backslashes, or control characters safely
+    if (!isSafeSameOriginPath(url.pathname)) {
+      return env.ASSETS.fetch(request);
     }
 
     // 1. Canonical redirect /agent -> /agent/ preserving query string (?from=...)
@@ -176,7 +213,7 @@ export default {
       headers.set('Content-Type', 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"');
       headers.set('Content-Signal', CONTENT_SIGNAL);
       applyCors(headers);
-      return new Response(asset.body, { status: asset.status, headers });
+      return new Response(method === 'HEAD' ? null : asset.body, { status: asset.status, headers });
     }
 
     // 3. Direct Markdown & llms*.txt requests
@@ -185,24 +222,19 @@ export default {
       url.pathname === '/llms-full.txt' ||
       url.pathname.endsWith('.md')
     ) {
-      const asset = await env.ASSETS.fetch(request);
-      if (!asset.ok) return asset;
-      return decorateMarkdownResponse(asset, url.pathname);
+      if (method !== 'GET' && method !== 'HEAD') {
+        return env.ASSETS.fetch(request);
+      }
+      return fetchMarkdownAndDecorate(env, url, method, url.pathname);
     }
 
-    // 4. RFC 9110 Content Negotiation (`Accept: text/markdown` or `Accept: application/json`)
+    // 4. RFC 9110 Content Negotiation (`Accept: application/json` vs `Accept: text/markdown`)
     if (method === 'GET' || method === 'HEAD') {
       const accept = request.headers.get('Accept');
-      if (prefersMarkdown(accept)) {
-        const mdPath = resolveMarkdownTarget(url);
-        if (mdPath) {
-          const mdUrl = new URL(mdPath, url.origin);
-          const mdResp = await env.ASSETS.fetch(new Request(mdUrl.toString(), { method }));
-          if (mdResp.ok) {
-            return decorateMarkdownResponse(mdResp, mdPath);
-          }
-        }
-      } else if ((url.pathname === '/' || url.pathname === '/index.html') && prefersJson(accept)) {
+      const isRoot = url.pathname === '/' || url.pathname === '/index.html';
+      const preferred = negotiateFormat(accept, isRoot);
+
+      if (preferred === 'json' && isRoot) {
         const jsonUrl = new URL('/api/v1/summary.json', url.origin);
         const jsonResp = await env.ASSETS.fetch(new Request(jsonUrl.toString(), { method }));
         if (jsonResp.ok) {
@@ -213,13 +245,20 @@ export default {
           headers.set('Content-Location', '/api/v1/summary.json');
           headers.set('Link', DISCOVERY_LINK_HEADER);
           applyCors(headers);
-          return new Response(jsonResp.body, { status: jsonResp.status, headers });
+          return new Response(method === 'HEAD' ? null : jsonResp.body, { status: jsonResp.status, headers });
+        }
+      } else if (preferred === 'markdown') {
+        const mdPath = resolveMarkdownTarget(url);
+        if (mdPath) {
+          const mdUrl = new URL(mdPath, url.origin);
+          const mdResp = await fetchMarkdownAndDecorate(env, mdUrl, method, mdPath);
+          if (mdResp.ok) return mdResp;
         }
       }
     }
 
     // 5. Human browser requests to virtual pillar paths -> redirect to hash tab instead of 404
-    const hashTarget = VIRTUAL_PATH_TO_HASH[url.pathname];
+    const hashTarget = ownLookup(VIRTUAL_PATH_TO_HASH, url.pathname);
     if (hashTarget) {
       return new Response(null, {
         status: 302,
@@ -230,12 +269,12 @@ export default {
       });
     }
 
-    // 6. Default asset response + discovery/CORS headers
+    // 6. Default asset response + discovery/CORS headers (never advertise Markdown alternates on 404 HTML)
     const response = await env.ASSETS.fetch(request);
     const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
-    if (contentType.includes('text/html') || isMachinePath(url.pathname)) {
+    if ((contentType.includes('text/html') && response.ok) || isMachinePath(url.pathname)) {
       const headers = new Headers(response.headers);
-      if (contentType.includes('text/html')) {
+      if (contentType.includes('text/html') && response.ok) {
         headers.set('Vary', 'Accept');
         headers.set('Link', DISCOVERY_LINK_HEADER);
       }

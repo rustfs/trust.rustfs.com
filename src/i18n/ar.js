@@ -148,9 +148,7 @@
       statDrivesLabel: 'قرص تخزين مُختبَر',
       statPillarsValue: '5',
       statPillarsLabel: 'مسارات تحقق',
-      agentView: 'عرض Agent',
-        llmsTxt: 'llms.txt',
-        downloadPdf: 'تنزيل تقرير PDF',
+      downloadPdf: 'تنزيل تقرير PDF',
       viewSource: 'التقارير الخام',
     },
     tabs: {
@@ -627,6 +625,8 @@
         autotesting: 'الاختبار التلقائي',
         fuzz: 'منظومة Fuzz',
         rawReports: 'مصادر التقارير الخام',
+        agentView: 'عرض Agent',
+        llmsTxt: 'llms.txt',
         downloadPdf: 'تنزيل تقرير PDF',
       },
       companyLinks: {
