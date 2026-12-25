@@ -7,6 +7,78 @@
   <meta name="description" content="Tested for scale and reliability across 256 nodes and 4,096 drives. Public Jepsen, Warp benchmarks, S3 Chaos, DST, Auto-testing, and Fuzz reports.">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://trust.rustfs.com/">
+  <link rel="alternate" type="text/markdown" href="/index.md" title="RustFS Trust Center (Markdown for AI Agents)">
+  <link rel="describedby" type="text/markdown" href="/llms.txt" title="LLMs.txt Index">
+  <link rel="api-catalog" type="application/linkset+json" href="/.well-known/api-catalog">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RustFS Trust Center">
+  <meta property="og:title" content="RustFS Trust Center — Scale, Reliability &amp; Performance Verification">
+  <meta property="og:description" content="Tested for scale and reliability across 256 nodes and 4,096 drives. Public Jepsen, Warp benchmarks, S3 Chaos, DST, Auto-testing, and Fuzz reports.">
+  <meta property="og:url" content="https://trust.rustfs.com/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@rustfsofficial">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://rustfs.com/#organization",
+          "name": "RustFS",
+          "url": "https://rustfs.com/",
+          "sameAs": [
+            "https://github.com/rustfs/rustfs",
+            "https://trust.rustfs.com/",
+            "https://docs.rustfs.com/en",
+            "https://design.rustfs.com/en/agents/"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://trust.rustfs.com/#website",
+          "url": "https://trust.rustfs.com/",
+          "name": "RustFS Trust Center",
+          "description": "Open, reproducible verification data for RustFS across 256 nodes and 4,096 drives: Jepsen distributed consistency, Warp S3 benchmarks, DST and S3 Chaos, Auto-testing, and cargo-fuzz.",
+          "publisher": { "@id": "https://rustfs.com/#organization" }
+        },
+        {
+          "@type": "DataCatalog",
+          "@id": "https://trust.rustfs.com/#catalog",
+          "name": "RustFS Public Verification & Benchmark Datasets",
+          "description": "Daily machine-readable Markdown and JSON verification datasets for RustFS distributed object storage.",
+          "url": "https://trust.rustfs.com/",
+          "license": "https://www.apache.org/licenses/LICENSE-2.0",
+          "publisher": { "@id": "https://rustfs.com/#organization" },
+          "dataset": [
+            {
+              "@type": "Dataset",
+              "name": "RustFS Warp S3 Performance Benchmarks",
+              "description": "Nightly, release, and MinIO baseline Warp S3 throughput (MiB/s, obj/s) and latency (Avg, P50, P90, P99, TTFB) measurements.",
+              "url": "https://trust.rustfs.com/#performance",
+              "license": "https://www.apache.org/licenses/LICENSE-2.0",
+              "distribution": [
+                { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "https://trust.rustfs.com/benchmarks/latest.md" },
+                { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://trust.rustfs.com/reports.json" }
+              ]
+            },
+            {
+              "@type": "Dataset",
+              "name": "RustFS Daily Reliability & Consistency Verification (Jepsen, DST, Auto-testing)",
+              "description": "Daily CI test outcomes for Jepsen consistency and pool expansion, Deterministic Simulation Testing (DST), functional regression, and performance gate suites.",
+              "url": "https://trust.rustfs.com/#jepsen",
+              "license": "https://www.apache.org/licenses/LICENSE-2.0",
+              "distribution": [
+                { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "https://trust.rustfs.com/jepsen/latest.md" },
+                { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://trust.rustfs.com/test-results.json" },
+                { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://trust.rustfs.com/api/v1/summary.json" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  </script>
   <link rel="icon" href="assets/logo/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -78,6 +150,11 @@
       </div>
 
       <div class="header-actions">
+        <a class="header-agent" id="agent-mode-link" href="agent/?from=%2F%23jepsen" aria-label="Open Agent View (Markdown &amp; JSON for AI)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h4"/></svg>
+          <span data-i18n="nav.agentMode">Agent</span>
+        </a>
+
         <div class="lang-wrap">
           <button type="button" class="lang-btn" id="lang-toggle" aria-expanded="false" aria-controls="lang-menu" aria-label="Select language">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 12h17M12 3c2.5 2.7 3.75 5.7 3.75 9S14.5 18.3 12 21c-2.5-2.7-3.75-5.7-3.75-9S9.5 5.7 12 3z"/></svg>
@@ -154,7 +231,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11.5L12 16l4.5-4.5M5 19.5h14"/></svg>
               <span data-i18n="hero.downloadPdf">Download PDF Report</span>
             </button>
-            <a class="btn btn-outline dir-flip" href="https://github.com/rustfs/performance" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn-outline dir-flip" href="https://github.com/rustfs/trust.rustfs.com" target="_blank" rel="noopener noreferrer">
               <span data-i18n="hero.viewSource">Raw Reports</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h10v10M18 6L6 18"/></svg>
             </a>

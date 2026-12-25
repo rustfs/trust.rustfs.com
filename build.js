@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { generateTrustPdf } = require('./scripts/generate-pdf');
+const { generateAiArtifacts } = require('./scripts/generate-ai-artifacts');
 
 const REPORTS_DIR = path.join(__dirname, 'reports');
 const OUT_FILE = path.join(__dirname, 'src', 'reports.json');
@@ -474,6 +475,8 @@ function main() {
   console.log(`  wrote ${TEST_OUT_FILE} (${testResults.length} daily test reports)`);
   const pdfInfo = generateTrustPdf(reports, testResults, PDF_OUT_FILE);
   console.log(`  wrote ${PDF_OUT_FILE} (${pdfInfo.pages} page(s), ${pdfInfo.bytes} bytes)`);
+  const aiInfo = generateAiArtifacts(reports, testResults, path.join(__dirname, 'src'));
+  console.log(`  wrote AI-Native artifacts (latest=${aiInfo.latestOverallDate}, summary=${aiInfo.summaryBytes}B, llms-full=${aiInfo.llmsFullBytes}B)`);
 }
 
 module.exports = {

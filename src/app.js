@@ -1,7 +1,7 @@
 /* RustFS Trust Center (trust.rustfs.com). Public, no login. Vanilla JS + Chart.js 4. */
 'use strict';
 
-const REPO = 'https://github.com/rustfs/performance';
+const REPO = 'https://github.com/rustfs/trust.rustfs.com';
 const RUSTFS_WEB = 'https://rustfs.com';
 const OPS = ['get', 'put', 'mixed'];
 const TABS = ['performance', 'fuzz', 'jepsen', 'autotesting', 's3chaos', 'dst'];
@@ -218,6 +218,8 @@ document.addEventListener('DOMContentLoaded', () => {
   applyStaticI18n();
   renderNavigationMenus();
   renderFooter();
+  syncAgentModeLink();
+  registerWebMcpTools();
 
   const fonts = document.fonts
     ? Promise.all([
@@ -269,6 +271,8 @@ function applyStaticI18n() {
   $('mobile-nav').setAttribute('aria-label', t('nav.mainAria'));
   $('lang-toggle').setAttribute('aria-label', t('nav.languageAria'));
   $('lang-menu').setAttribute('aria-label', t('nav.language'));
+  const agentLink = $('agent-mode-link');
+  if (agentLink) agentLink.setAttribute('aria-label', t('nav.agentModeAria'));
   $('pillar-tabs').setAttribute('aria-label', t('tabs.ariaLabel'));
   $('pdf-modal-close').setAttribute('aria-label', t('pdf.closeModal'));
   $('report-prev').setAttribute('aria-label', t('perf.olderReport'));
@@ -487,6 +491,8 @@ function renderFooter() {
       <a href="#s3chaos">${esc(t('footer.trustLinks.s3chaos'))}</a>
       <a href="#dst">${esc(t('footer.trustLinks.dst'))}</a>
       <a href="${REPO}/tree/main/reports" target="_blank" rel="noopener noreferrer">${esc(t('footer.trustLinks.rawReports'))}</a>
+      <a href="${esc(agentModeHref())}">${esc(t('footer.trustLinks.agentView'))}</a>
+      <a href="llms.txt">${esc(t('footer.trustLinks.llmsTxt'))}</a>
       <button type="button" class="footer-link-btn" id="footer-pdf-link">${esc(t('footer.trustLinks.downloadPdf'))}</button>
     </nav>
     <nav aria-labelledby="f-product">
@@ -944,9 +950,74 @@ function writeHash() {
   if (location.hash !== next) history.replaceState(null, '', next);
 }
 
+function agentModeHref() {
+  const hash = location.hash || `#${state.tab || 'jepsen'}`;
+  const lang = window.RFS_I18N ? window.RFS_I18N.getLang() : 'en';
+  return `agent/?from=${encodeURIComponent('/' + hash)}&lang=${encodeURIComponent(lang)}`;
+}
+
+function syncAgentModeLink() {
+  const link = $('agent-mode-link');
+  if (link) link.href = agentModeHref();
+}
+
+function registerWebMcpTools() {
+  const ctx =
+    (typeof document !== 'undefined' && document.modelContext) ||
+    (typeof navigator !== 'undefined' && navigator.modelContext) ||
+    null;
+  if (!ctx || typeof ctx.registerTool !== 'function') {
+    return;
+  }
+  const asMcpResult = payload => ({
+    content: [
+      {
+        type: 'text',
+        text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2),
+      },
+    ],
+  });
+  try {
+    ctx.registerTool({
+      name: 'get_trust_summary',
+      description: 'Return the compact machine-readable RustFS Trust Center verification summary JSON (benchmarks, Jepsen, DST, Auto-testing, and Fuzz).',
+      inputSchema: { type: 'object', properties: {} },
+      async execute() {
+        const res = await fetch('api/v1/summary.json');
+        const data = res.ok ? await res.json() : { error: 'Summary unavailable' };
+        return asMcpResult(data);
+      },
+    });
+    ctx.registerTool({
+      name: 'get_pillar_markdown',
+      description: 'Fetch clean Markdown evidence for a specific RustFS Trust Center pillar: summary, benchmarks, jepsen, dst, autotesting, or fuzz.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pillar: { type: 'string', enum: ['summary', 'benchmarks', 'jepsen', 'dst', 'autotesting', 'fuzz'] },
+        },
+      },
+      async execute(args) {
+        const map = {
+          summary: 'index.md',
+          benchmarks: 'benchmarks/latest.md',
+          jepsen: 'jepsen/latest.md',
+          dst: 'dst/latest.md',
+          autotesting: 'autotesting/latest.md',
+          fuzz: 'fuzz/index.md',
+        };
+        const targetPath = map[(args && args.pillar) || 'summary'] || 'index.md';
+        const res = await fetch(targetPath);
+        return asMcpResult(res.ok ? await res.text() : `Unavailable: ${targetPath}`);
+      },
+    });
+  } catch { /* ignore unsupported browser runtimes */ }
+}
+
 function commit() {
   render();
   writeHash();
+  syncAgentModeLink();
 }
 
 function render() {
@@ -967,6 +1038,7 @@ function render() {
 
   const tabTitle = t(`tabs.${state.tab}.label`);
   document.title = t('meta.titleWithTab', { tab: tabTitle });
+  syncAgentModeLink();
 
   if (state.tab === 'performance') renderPerformance();
   else if (state.tab === 'fuzz') renderFuzz();

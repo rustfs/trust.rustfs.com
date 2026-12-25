@@ -1,2 +1,39 @@
 /reports.json
   CDN-Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/test-results.json
+  CDN-Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/api/v1/summary.json
+  CDN-Cache-Control: no-store
+  Content-Type: application/json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/llms.txt
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/llms-full.txt
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/.well-known/*
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+/.well-known/api-catalog
+  Content-Type: application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"
+  Access-Control-Allow-Origin: *
+  Content-Signal: ai-train=yes, search=yes, ai-input=yes
