@@ -31,6 +31,10 @@ After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<acco
 
 Root-level `reports/YYYY-MM-DD.md` files contain warp benchmark measurements for the Reports, Compare, and Trends views. Daily suite results are stored as `reports/{pf,ft,jespen,dst}/YYYY-MM-DD.md`. The Jepsen directory is spelled `jespen`. Performance and functional workflows publish `pf` and `ft`; the nightly Jepsen gate publishes `jespen`; mainline production DST publishes `dst`. Run `npm run build` to generate both `src/reports.json` and `src/test-results.json`. The deploy workflow rebuilds both data files from Markdown before publishing.
 
+## SBOM and provenance
+
+The SBOM tab lists RustFS releases from 1.0.0 onward that publish `rustfs-<version>.sbom.cdx.json` and `rustfs-<version>.provenance.json` as GitHub Release assets, and links each version directly to those assets. `npm run sync:sbom` refreshes `src/sbom.json` from the GitHub Releases API (`GITHUB_TOKEN` or `GH_TOKEN` is used when set); the deploy workflow runs it before each build and on a daily schedule. Releases before 1.0.0 are omitted.
+
 The Reports page groups files with the Set selector:
 
 - `YYYY-MM-DD.md` is **Nightly build**, and those points are the trend.

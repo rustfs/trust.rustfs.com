@@ -162,7 +162,7 @@
         </div>
         <p class="hero-provenance" id="hero-provenance" data-i18n="hero.provenance">Scale-qualified up to 256 nodes × 16 drives (4,096 drives) multi-pool clusters; nightly CI suites below run on dedicated 4×4 NVMe and expansion-gate runners.</p>
 
-        <!-- ============ Primary 6-Tab Verification Selector ============ -->
+        <!-- ============ Primary 7-Tab Verification Selector ============ -->
         <div class="pillar-tabs-wrap">
           <div class="pillar-tabs" id="pillar-tabs" role="tablist" aria-label="Verification suites">
             <button type="button" class="pillar-tab" role="tab" id="tab-performance" data-tab="performance" aria-controls="panel-performance" aria-selected="true" tabindex="0">Performance</button>
@@ -171,6 +171,7 @@
             <button type="button" class="pillar-tab" role="tab" id="tab-autotesting" data-tab="autotesting" aria-controls="panel-autotesting" aria-selected="false" tabindex="-1">Auto-testing</button>
             <button type="button" class="pillar-tab" role="tab" id="tab-s3chaos" data-tab="s3chaos" aria-controls="panel-s3chaos" aria-selected="false" tabindex="-1">S3 Chaos</button>
             <button type="button" class="pillar-tab" role="tab" id="tab-dst" data-tab="dst" aria-controls="panel-dst" aria-selected="false" tabindex="-1">DST</button>
+            <button type="button" class="pillar-tab" role="tab" id="tab-sbom" data-tab="sbom" aria-controls="panel-sbom" aria-selected="false" tabindex="-1">SBOM</button>
           </div>
         </div>
       </div>
@@ -584,6 +585,31 @@
             <h2 class="block-title" id="dst-runs-heading" data-i18n="dst.runsHeading">Simulation runs</h2>
           </div>
           <div id="dst-suite-table" class="table-wrap"></div>
+        </section>
+      </section>
+
+      <!-- ======== TAB 7: SBOM ======== -->
+      <section id="panel-sbom" class="pillar-panel" role="tabpanel" aria-labelledby="tab-sbom" hidden>
+        <div class="suite-top">
+          <div class="suite-intro">
+            <p class="eyebrow" id="sbom-eyebrow"></p>
+            <h2 class="suite-title" id="sbom-title"></h2>
+            <p class="lede" id="sbom-lede"></p>
+          </div>
+          <div class="suite-top-actions">
+            <a class="btn btn-outline btn-sm dir-flip" href="https://github.com/rustfs/rustfs/releases" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="sbom.repoLink">Open GitHub releases</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h10v10M18 6L6 18"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <section class="block" aria-labelledby="sbom-versions-heading">
+          <div class="block-head">
+            <h2 class="block-title" id="sbom-versions-heading" data-i18n="sbom.versionsHeading">Releases</h2>
+            <p class="block-note" id="sbom-note"></p>
+          </div>
+          <div id="sbom-table" class="table-wrap"></div>
         </section>
       </section>
 

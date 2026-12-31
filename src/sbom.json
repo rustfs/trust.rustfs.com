@@ -1,0 +1,182 @@
+{
+  "generated_at": "2026-12-31T10:32:33.569Z",
+  "source": "https://github.com/rustfs/rustfs/releases",
+  "releases": [
+    {
+      "version": "1.1.0",
+      "published_at": "2026-12-18T22:58:00Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.1.0",
+      "sbom": {
+        "name": "rustfs-1.1.0.sbom.cdx.json",
+        "size": 382305,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-1.1.0.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.1.0.provenance.json",
+        "size": 6779,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-1.1.0.provenance.json"
+      }
+    },
+    {
+      "version": "1.1.0-preview.2",
+      "published_at": "2026-12-17T19:24:25Z",
+      "prerelease": true,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.1.0-preview.2",
+      "sbom": {
+        "name": "rustfs-1.1.0-preview.2.sbom.cdx.json",
+        "size": 383725,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0-preview.2/rustfs-1.1.0-preview.2.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.1.0-preview.2.provenance.json",
+        "size": 6606,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0-preview.2/rustfs-1.1.0-preview.2.provenance.json"
+      }
+    },
+    {
+      "version": "1.1.0-preview.1",
+      "published_at": "2026-12-13T13:06:55Z",
+      "prerelease": true,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.1.0-preview.1",
+      "sbom": {
+        "name": "rustfs-1.1.0-preview.1.sbom.cdx.json",
+        "size": 399970,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0-preview.1/rustfs-1.1.0-preview.1.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.1.0-preview.1.provenance.json",
+        "size": 6973,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0-preview.1/rustfs-1.1.0-preview.1.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.7",
+      "published_at": "2026-11-26T08:09:20Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.7",
+      "sbom": {
+        "name": "rustfs-1.0.7.sbom.cdx.json",
+        "size": 343362,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.7/rustfs-1.0.7.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.7.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.7/rustfs-1.0.7.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.6",
+      "published_at": "2026-11-15T23:26:57Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.6",
+      "sbom": {
+        "name": "rustfs-1.0.6.sbom.cdx.json",
+        "size": 343362,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.6/rustfs-1.0.6.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.6.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.6/rustfs-1.0.6.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.5",
+      "published_at": "2026-11-10T17:55:02Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.5",
+      "sbom": {
+        "name": "rustfs-1.0.5.sbom.cdx.json",
+        "size": 343362,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.5/rustfs-1.0.5.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.5.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.5/rustfs-1.0.5.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.4",
+      "published_at": "2026-10-25T16:26:17Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.4",
+      "sbom": {
+        "name": "rustfs-1.0.4.sbom.cdx.json",
+        "size": 342997,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.4/rustfs-1.0.4.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.4.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.4/rustfs-1.0.4.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.3",
+      "published_at": "2026-10-17T15:49:09Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.3",
+      "sbom": {
+        "name": "rustfs-1.0.3.sbom.cdx.json",
+        "size": 344785,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.3/rustfs-1.0.3.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.3.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.3/rustfs-1.0.3.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.2",
+      "published_at": "2026-10-16T14:48:29Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.2",
+      "sbom": {
+        "name": "rustfs-1.0.2.sbom.cdx.json",
+        "size": 344785,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.2/rustfs-1.0.2.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.2.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.2/rustfs-1.0.2.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.1",
+      "published_at": "2026-10-03T04:58:30Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.1",
+      "sbom": {
+        "name": "rustfs-1.0.1.sbom.cdx.json",
+        "size": 343561,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.1/rustfs-1.0.1.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.1.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.1/rustfs-1.0.1.provenance.json"
+      }
+    },
+    {
+      "version": "1.0.0",
+      "published_at": "2026-09-16T10:03:34Z",
+      "prerelease": false,
+      "html_url": "https://github.com/rustfs/rustfs/releases/tag/1.0.0",
+      "sbom": {
+        "name": "rustfs-1.0.0.sbom.cdx.json",
+        "size": 342489,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.0/rustfs-1.0.0.sbom.cdx.json"
+      },
+      "provenance": {
+        "name": "rustfs-1.0.0.provenance.json",
+        "size": 3204,
+        "url": "https://github.com/rustfs/rustfs/releases/download/1.0.0/rustfs-1.0.0.provenance.json"
+      }
+    }
+  ]
+}
