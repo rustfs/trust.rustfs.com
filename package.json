@@ -6,7 +6,8 @@
     "build": "node build.js",
     "test": "node --test && node scripts/check-reports.js && node scripts/check-design.js",
     "dev": "node build.js && node scripts/check-reports.js && python3 -m http.server 3456 --directory src",
-    "fixture": "node scripts/fixture-reports.js"
+    "fixture": "node scripts/fixture-reports.js",
+    "sync:sbom": "node scripts/sync-sbom.js"
   },
   "devDependencies": {
     "wrangler": "4.114.0"

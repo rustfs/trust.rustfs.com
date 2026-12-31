@@ -4,7 +4,7 @@
 const REPO = 'https://github.com/rustfs/performance';
 const RUSTFS_WEB = 'https://rustfs.com';
 const OPS = ['get', 'put', 'mixed'];
-const TABS = ['performance', 'fuzz', 'jepsen', 'autotesting', 's3chaos', 'dst'];
+const TABS = ['performance', 'fuzz', 'jepsen', 'autotesting', 's3chaos', 'dst', 'sbom'];
 
 const PRODUCT_NAV = [
   {
@@ -174,6 +174,7 @@ const t = (key, vars) => (window.RFS_I18N ? window.RFS_I18N.t(key, vars) : key);
 
 let reports = [];
 let testResults = [];
+let sbomReleases = [];
 const charts = {};
 let lastModalTrigger = null;
 let lastPdfTrigger = null;
@@ -242,13 +243,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function loadData() {
   try {
-    const [reportsRes, testRes] = await Promise.all([
+    const [reportsRes, testRes, sbomRes] = await Promise.all([
       fetch('reports.json', { cache: 'no-cache' }),
       fetch('test-results.json', { cache: 'no-cache' }),
+      fetch('sbom.json', { cache: 'no-cache' }).catch(() => null),
     ]);
     if (!reportsRes.ok) throw new Error(String(reportsRes.status));
     reports = (await reportsRes.json()).slice().sort(byDate);
     testResults = testRes.ok ? (await testRes.json()).slice().sort(byDate) : [];
+    sbomReleases = sbomRes && sbomRes.ok ? ((await sbomRes.json()).releases || []) : [];
     return true;
   } catch {
     return false;
@@ -288,6 +291,7 @@ function applyStaticI18n() {
     autotesting: 'tabs.autotesting.label',
     s3chaos: 'tabs.s3chaos.label',
     dst: 'tabs.dst.label',
+    sbom: 'tabs.sbom.label',
   };
   for (const [id, key] of Object.entries(tabMap)) {
     const btn = $(`tab-${id}`);
@@ -486,6 +490,7 @@ function renderFooter() {
       <a href="#autotesting">${esc(t('footer.trustLinks.autotesting'))}</a>
       <a href="#s3chaos">${esc(t('footer.trustLinks.s3chaos'))}</a>
       <a href="#dst">${esc(t('footer.trustLinks.dst'))}</a>
+      <a href="#sbom">${esc(t('footer.trustLinks.sbom'))}</a>
       <a href="${REPO}/tree/main/reports" target="_blank" rel="noopener noreferrer">${esc(t('footer.trustLinks.rawReports'))}</a>
       <button type="button" class="footer-link-btn" id="footer-pdf-link">${esc(t('footer.trustLinks.downloadPdf'))}</button>
     </nav>
@@ -905,6 +910,8 @@ function applyRoute() {
     if (p.get('date')) state.dstDate = p.get('date');
   } else if (name === 's3chaos' || name === 's3-chaos' || name === 'chaos') {
     state.tab = 's3chaos';
+  } else if (name === 'sbom') {
+    state.tab = 'sbom';
   } else {
     state.tab = 'performance';
   }
@@ -950,7 +957,7 @@ function commit() {
 }
 
 function render() {
-  // Update 6-tab selection
+  // Update 7-tab selection
   TABS.forEach(tab => {
     const btn = $(`tab-${tab}`);
     const panel = $(`panel-${tab}`);
@@ -974,6 +981,7 @@ function render() {
   else if (state.tab === 'autotesting') renderAutoTesting();
   else if (state.tab === 's3chaos') renderS3Chaos();
   else if (state.tab === 'dst') renderDst();
+  else if (state.tab === 'sbom') renderSbom();
 }
 
 /* ---------------- Data & Formatting Helpers ---------------- */
@@ -1090,6 +1098,13 @@ function fmtCompact(v) {
   return fmt(v, 2);
 }
 function fmtCell(v, digits) { return v == null ? '<span class="dim">—</span>' : esc(fmt(v, digits)); }
+function fmtBytes(n) {
+  if (n == null || Number.isNaN(Number(n))) return '—';
+  const v = Number(n);
+  if (v >= 1048576) return `${fmt(v / 1048576, 1)} MiB`;
+  if (v >= 1024) return `${fmt(v / 1024, 1)} KiB`;
+  return `${fmt(v, 0)} B`;
+}
 function deltaInfo(d, higher) {
   if (d == null) return { cls: 'flat', text: '—', word: null };
   const cls = Math.abs(d) <= 1 ? 'flat' : (d > 0) === higher ? 'up' : 'down';
@@ -2215,6 +2230,53 @@ function renderDst() {
   </table>`;
 
   $('dst-suite-table').innerHTML = suiteRunsTable(sections.slice().reverse());
+}
+
+/* ---------------- Tab 7: SBOM ---------------- */
+
+function renderSbom() {
+  $('sbom-eyebrow').textContent = t('sbom.eyebrow');
+  $('sbom-title').textContent = t('sbom.title');
+  $('sbom-lede').textContent = t('sbom.lede');
+  $('sbom-note').textContent = t('sbom.note');
+
+  const list = Array.isArray(sbomReleases) ? sbomReleases : [];
+  if (!list.length) {
+    $('sbom-table').innerHTML = `<p class="table-empty">${esc(t('sbom.empty'))}</p>`;
+    return;
+  }
+
+  const assetCell = asset => {
+    const href = asset && safeExternalHref(asset.url);
+    if (!href) return '<span class="dim">—</span>';
+    return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(asset.name)}</a> <span class="dim">${esc(fmtBytes(asset.size))}</span>`;
+  };
+
+  $('sbom-table').innerHTML = `<table>
+    <thead><tr>
+      <th>${esc(t('sbom.colVersion'))}</th>
+      <th>${esc(t('sbom.colPublished'))}</th>
+      <th>${esc(t('sbom.colSbom'))}</th>
+      <th>${esc(t('sbom.colProvenance'))}</th>
+      <th>${esc(t('sbom.colRelease'))}</th>
+    </tr></thead>
+    <tbody>${list.map(r => {
+      const releaseHref = safeGithub(r.html_url);
+      const version = ltr(r.version);
+      const chip = r.prerelease ? ` <span class="chip">${esc(t('sbom.prerelease'))}</span>` : '';
+      const published = r.published_at ? esc(String(r.published_at).slice(0, 10)) : '—';
+      const releaseLink = releaseHref
+        ? `<a href="${esc(releaseHref)}" target="_blank" rel="noopener noreferrer">${esc(t('sbom.viewRelease'))}</a>`
+        : '—';
+      return `<tr>
+        <td class="mono-id">${version}${chip}</td>
+        <td class="mono-id">${published}</td>
+        <td>${assetCell(r.sbom)}</td>
+        <td>${assetCell(r.provenance)}</td>
+        <td>${releaseLink}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
 }
 
 /* ---------------- Tab 4: Auto-testing ---------------- */

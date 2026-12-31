@@ -5,6 +5,9 @@ on:
   push:
     branches: ["main"]
   pull_request:
+  schedule:
+    # Refresh the SBOM release list daily; new rustfs releases appear here.
+    - cron: "23 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -51,8 +54,11 @@ jobs:
           cache: npm
 
       - name: Install dependencies and build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           npm ci
+          npm run sync:sbom
           npm test
           npm run build
           rm -rf dist
