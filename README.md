@@ -33,7 +33,7 @@ Root-level `reports/YYYY-MM-DD.md` files contain warp benchmark measurements for
 
 ## SBOM and provenance
 
-The SBOM tab lists RustFS releases from 1.0.0 onward that publish `rustfs-<version>.sbom.cdx.json` and `rustfs-<version>.provenance.json` as GitHub Release assets, and links each version directly to those assets. `npm run sync:sbom` refreshes `src/sbom.json` from the GitHub Releases API (`GITHUB_TOKEN` or `GH_TOKEN` is used when set); the deploy workflow runs it before each build and on a daily schedule. Releases before 1.0.0 are omitted.
+The SBOM tab lists stable RustFS releases (`x.y.z`) from 1.0.0 onward that publish `rustfs-<version>.sbom.cdx.json` and `rustfs-<version>.provenance.json` as GitHub Release assets, and links each version directly to those assets. `npm run sync:sbom` refreshes `src/sbom.json` from the GitHub Releases API (`GITHUB_TOKEN` or `GH_TOKEN` is used when set); the deploy workflow runs it before each build and on a daily schedule. Prerelease versions and releases before 1.0.0 are omitted.
 
 The Reports page groups files with the Set selector:
 

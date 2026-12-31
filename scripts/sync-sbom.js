@@ -2,11 +2,11 @@
 /**
  * Refresh src/sbom.json from the rustfs/rustfs GitHub Releases.
  *
- * Every RustFS release from 1.0.0 onward publishes a CycloneDX SBOM
- * (rustfs-<version>.sbom.cdx.json) and a build provenance attestation
+ * Every stable RustFS release (x.y.z) from 1.0.0 onward publishes a CycloneDX
+ * SBOM (rustfs-<version>.sbom.cdx.json) and a build provenance attestation
  * (rustfs-<version>.provenance.json) as GitHub Release assets. The trust site
  * lists those releases and links to the official assets; this script keeps the
- * list up to date. Releases before 1.0.0 are ignored.
+ * list up to date. Prereleases and releases before 1.0.0 are ignored.
  */
 'use strict';
 
@@ -42,12 +42,14 @@ function compareVersion(a, b) {
 }
 
 function isTrackedVersion(tag) {
-  if (!parseTag(tag)) return false;
+  const parsed = parseTag(tag);
+  // Stable x.y.z releases only: no preview, rc, beta or alpha tags.
+  if (!parsed || parsed.prerelease) return false;
   return compareVersion(tag, MIN_VERSION) >= 0;
 }
 
 function releaseEntry(release) {
-  if (release.draft) return null;
+  if (release.draft || release.prerelease) return null;
   if (!isTrackedVersion(release.tag_name)) return null;
 
   const assets = Array.isArray(release.assets) ? release.assets : [];
@@ -58,7 +60,6 @@ function releaseEntry(release) {
   const entry = {
     version: release.tag_name,
     published_at: release.published_at || release.created_at || null,
-    prerelease: Boolean(release.prerelease),
     html_url: release.html_url || `https://github.com/${REPO}/releases/tag/${release.tag_name}`,
   };
   if (sbom) {

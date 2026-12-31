@@ -39,29 +39,32 @@ test('compareVersion orders stable above its prereleases and sorts numerically',
   assert.ok(compareVersion('1.0.10', '1.0.9') > 0);
 });
 
-test('isTrackedVersion starts at 1.0.0 and ignores older releases', () => {
+test('isTrackedVersion accepts stable x.y.z from 1.0.0 and rejects prereleases and older tags', () => {
   assert.equal(isTrackedVersion('1.0.0'), true);
   assert.equal(isTrackedVersion('1.0.7'), true);
-  assert.equal(isTrackedVersion('1.1.0-preview.1'), true);
+  assert.equal(isTrackedVersion('1.2.0'), true);
+  assert.equal(isTrackedVersion('1.1.0-preview.1'), false);
+  assert.equal(isTrackedVersion('1.2.0-preview.1'), false);
   assert.equal(isTrackedVersion('1.0.0-rc.6'), false);
   assert.equal(isTrackedVersion('1.0.0-beta.12'), false);
   assert.equal(isTrackedVersion('0.9.9'), false);
 });
 
-test('buildIndex keeps releases with SBOM assets from 1.0.0 onward, newest first', () => {
+test('buildIndex keeps stable releases with SBOM assets from 1.0.0 onward, newest first', () => {
   const out = buildIndex([
     release('1.0.0', { assets: ['rustfs-1.0.0.sbom.cdx.json', 'rustfs-1.0.0.provenance.json'], published: '2026-09-16T00:00:00Z' }),
     release('1.1.0-preview.1', { prerelease: true, assets: ['rustfs-1.1.0-preview.1.sbom.cdx.json', 'rustfs-1.1.0-preview.1.provenance.json'] }),
     release('1.1.0', { assets: ['rustfs-1.1.0.sbom.cdx.json', 'rustfs-1.1.0.provenance.json'] }),
+    release('1.2.0-preview.1', { assets: ['rustfs-1.2.0-preview.1.sbom.cdx.json'] }),
     release('1.0.0-rc.6', { prerelease: true, assets: ['rustfs-1.0.0-rc.6.sbom.cdx.json'] }),
     release('1.0.1', { assets: ['rustfs-1.0.1.zip'] }),
     release('1.1.0-draft', { draft: true, assets: ['rustfs-1.1.0-draft.sbom.cdx.json'] }),
   ]);
 
-  assert.deepEqual(out.releases.map(r => r.version), ['1.1.0', '1.1.0-preview.1', '1.0.0']);
+  assert.deepEqual(out.releases.map(r => r.version), ['1.1.0', '1.0.0']);
   assert.equal(out.releases[0].sbom.url, 'https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-1.1.0.sbom.cdx.json');
   assert.equal(out.releases[0].provenance.name, 'rustfs-1.1.0.provenance.json');
-  assert.equal(out.releases[1].prerelease, true);
+  assert.equal('prerelease' in out.releases[0], false);
 });
 
 test('src/sbom.json is a valid, sorted 1.0.0+ index with GitHub release URLs', () => {

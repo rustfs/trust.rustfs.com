@@ -2263,13 +2263,12 @@ function renderSbom() {
     <tbody>${list.map(r => {
       const releaseHref = safeGithub(r.html_url);
       const version = ltr(r.version);
-      const chip = r.prerelease ? ` <span class="chip">${esc(t('sbom.prerelease'))}</span>` : '';
       const published = r.published_at ? esc(String(r.published_at).slice(0, 10)) : '—';
       const releaseLink = releaseHref
         ? `<a href="${esc(releaseHref)}" target="_blank" rel="noopener noreferrer">${esc(t('sbom.viewRelease'))}</a>`
         : '—';
       return `<tr>
-        <td class="mono-id">${version}${chip}</td>
+        <td class="mono-id">${version}</td>
         <td class="mono-id">${published}</td>
         <td>${assetCell(r.sbom)}</td>
         <td>${assetCell(r.provenance)}</td>
