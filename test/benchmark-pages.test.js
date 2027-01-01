@@ -16,7 +16,10 @@ test('Worker serves the public Trust links and the HTML benchmark archive from g
   if (consentEnabled) fs.copyFileSync(analytics, path.join(dir, 'analytics.js'));
   generateAiArtifacts(reports, daily, dir);
   fs.cpSync(path.join(__dirname, '../src/agent'), path.join(dir, 'agent'), { recursive: true });
-  const worker = (await import('../worker/index.mjs')).default;
+  const entry = await import('../worker/index.mjs');
+  // workerd treats every entry export as a handler or an RPC entry point.
+  assert.deepEqual(Object.keys(entry), ['default']);
+  const worker = entry.default;
   const origin = 'https://trust.rustfs.com';
   const types = { '.html': 'text/html', '.json': 'application/json', '.xml': 'application/xml' };
   const env = {

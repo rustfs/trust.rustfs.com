@@ -9,16 +9,16 @@
  * - RFC 9727 Content-Type (`application/linkset+json`) on `/.well-known/api-catalog`
  */
 
-export const CONTENT_SIGNAL = 'ai-train=yes, search=yes, ai-input=yes';
+const CONTENT_SIGNAL = 'ai-train=yes, search=yes, ai-input=yes';
 
-export const CORS_HEADERS = {
+const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
   'Access-Control-Allow-Headers': 'Accept, Content-Type',
   'Access-Control-Expose-Headers': 'Content-Type, Content-Signal, Content-Location, Link, Vary, x-markdown-tokens',
 };
 
-export const DISCOVERY_LINK_HEADER = [
+const DISCOVERY_LINK_HEADER = [
   '</llms.txt>; rel="describedby"; type="text/markdown"',
   '</index.md>; rel="alternate"; type="text/markdown"',
   '</api/v1/summary.json>; rel="alternate"; type="application/json"',
@@ -71,7 +71,7 @@ function ownLookup(table, key) {
   return typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : null;
 }
 
-export function isSafeSameOriginPath(pathname) {
+function isSafeSameOriginPath(pathname) {
   if (typeof pathname !== 'string' || !pathname.startsWith('/')) return false;
   if (pathname.includes('//') || pathname.includes('\\') || /[\u0000-\u001F\u007F]/.test(pathname)) {
     return false;
@@ -103,7 +103,7 @@ function parseQuality(accept, targetTypes) {
  * Determine preferred response representation respecting explicit RFC 9110 q-values.
  * Returns 'json', 'markdown', or 'html'.
  */
-export function negotiateFormat(acceptHeader, allowJson = false) {
+function negotiateFormat(acceptHeader, allowJson = false) {
   if (!acceptHeader) return 'html';
   const mdQ = parseQuality(acceptHeader, ['text/markdown', 'text/x-markdown']);
   const jsonQ = allowJson ? parseQuality(acceptHeader, ['application/json']) : 0;
@@ -118,15 +118,11 @@ export function negotiateFormat(acceptHeader, allowJson = false) {
   return 'html';
 }
 
-export function prefersMarkdown(acceptHeader, allowJson = false) {
+function prefersMarkdown(acceptHeader, allowJson = false) {
   return negotiateFormat(acceptHeader, allowJson) === 'markdown';
 }
 
-export function prefersJson(acceptHeader) {
-  return negotiateFormat(acceptHeader, true) === 'json';
-}
-
-export function resolveMarkdownTarget(url) {
+function resolveMarkdownTarget(url) {
   if (!isSafeSameOriginPath(url.pathname)) return null;
   const tab = (url.searchParams.get('tab') || '').trim().toLowerCase();
   if ((url.pathname === '/' || url.pathname === '/index.html') && tab) {

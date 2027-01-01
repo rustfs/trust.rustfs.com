@@ -21,9 +21,17 @@ npm run build     # reports/*.md and reports/{pf,ft,jespen,dst}/*.md → src/*.j
 
 Deployment follows [rustfs/rustfs.com](https://github.com/rustfs/rustfs.com) `.github/workflows/deploy.yml`. Pull requests run `npm ci`, `npm test`, and `npm run build`. A push to `main`, or a manual run from the Actions tab on `main`, does that again, copies `src/` to `dist/`, checks `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, runs `npx wrangler whoami`, then `npx wrangler deploy`. Wrangler is the devDependency in this repo (`wrangler` 4.114.0), not `cloudflare/wrangler-action`.
 
-The Worker is `rustfs-trust`. Unknown paths serve `404.html` (`not_found_handling: 404-page`). Report links use hashes, so they stay on `index.html`.
+The Worker is `rustfs-trust`. Unknown paths serve `404.html` (`not_found_handling: 404-page`). Interactive report links use hashes on `index.html`. The static archive at `/benchmarks/` links to `/benchmarks/<report-id>/` and its `data.json`. Cite that report URL when quoting results for one build. The sitemap lists canonical HTML pages. The AI index, summary and latest benchmark tables are available at `/llms.txt`, `/api/v1/summary.json` and `/benchmarks/latest.md`.
 
-Add the two names as GitHub Actions repository secrets. Do not commit the token or the account id. There is no IndexNow step and no sitemap.
+To test the Worker locally after building, copy the generated site to a clean `dist/` and run the following commands. The pinned Wrangler version embeds a local runtime that supports dates through 2026-07-29. The CLI override only affects this local session.
+
+```bash
+mkdir -p dist
+cp -R src/. dist/
+npx wrangler dev --local --compatibility-date 2026-07-29
+```
+
+Add the two names as GitHub Actions repository secrets. Do not commit the token or the account id.
 
 After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<account-subdomain>.workers.dev`. Attach `trust.rustfs.com` in the Cloudflare dashboard under the Worker's **Domains & Routes** only when the `rustfs.com` zone is on the same account. Cloudflare then creates the proxied DNS record.
 
