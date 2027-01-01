@@ -649,6 +649,16 @@
         TIMEOUT: '超时',
       },
     },
+    consent: {
+      title: '统计分析 Cookie',
+      description: '经您同意后，我们会使用 Google Analytics 了解访客阅读了哪些报告。广告功能已关闭。',
+      policy: 'Cookie 政策',
+      accept: '允许统计',
+      reject: '拒绝统计',
+      settings: 'Cookie 设置',
+      enabled: '已开启访问统计。',
+      disabled: '已关闭访问统计。',
+    },
     footer: {
       tagline: 'AI 时代的基建，从每一个字节算起。',
       stripeAria: 'EC 4+2 条带标识：4 块数据分片，2 块校验分片',

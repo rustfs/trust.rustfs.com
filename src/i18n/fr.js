@@ -649,6 +649,16 @@
         TIMEOUT: 'DÉLAI EXPIRÉ',
       },
     },
+    consent: {
+      title: 'Cookies de mesure d’audience',
+      description: 'Avec votre accord, nous utilisons Google Analytics pour savoir quels rapports sont consultés. Les fonctions publicitaires sont désactivées.',
+      policy: 'Politique relative aux cookies',
+      accept: 'Autoriser la mesure',
+      reject: 'Refuser la mesure',
+      settings: 'Paramètres des cookies',
+      enabled: 'La mesure d’audience est activée.',
+      disabled: 'La mesure d’audience est désactivée.',
+    },
     footer: {
       tagline: 'L’infrastructure IA, vérifiée octet par octet.',
       stripeAria: 'Bande EC 4+2 : quatre fragments de données, deux fragments de parité',

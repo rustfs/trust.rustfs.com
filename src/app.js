@@ -982,6 +982,8 @@ function render() {
   else if (state.tab === 's3chaos') renderS3Chaos();
   else if (state.tab === 'dst') renderDst();
   else if (state.tab === 'sbom') renderSbom();
+
+  window.RFSAnalytics?.viewReport(state.tab === 'performance' ? state.perfMode : state.tab);
 }
 
 /* ---------------- Data & Formatting Helpers ---------------- */
