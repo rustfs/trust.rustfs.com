@@ -12,7 +12,7 @@ const record = (analytics, days = 0) => JSON.stringify({
 });
 
 // Exercise the browser entry point without loading any remote code.
-function visit(saved, hostname = 'trust.rustfs.com', benchmark) {
+function visit(saved, hostname = 'trust.rustfs.com', benchmark, pathname = '/', referrer = '') {
   const scripts = [];
   const elements = {};
   const storage = new Map([[key, saved]]);
@@ -27,7 +27,7 @@ function visit(saved, hostname = 'trust.rustfs.com', benchmark) {
   }
   const document = {
     addEventListener(type, fn) { this[type] = fn; },
-    cookie: '',
+    cookie: '', referrer,
     body: { dataset: { benchmark }, insertAdjacentHTML() {} },
     head: { append: script => scripts.push(script.src) },
     createElement: () => ({ dataset: {} }),
@@ -39,9 +39,9 @@ function visit(saved, hostname = 'trust.rustfs.com', benchmark) {
     },
   };
   const window = { RFS_I18N: { t: k => k }, addEventListener(type, fn) { this[type] = fn; } };
-  const location = { hostname, origin: 'https://' + hostname, pathname: '/', reload() { this.reloaded = true; } };
+  const location = { hostname, origin: 'https://' + hostname, pathname, search: '?q=private', hash: '#private', reload() { this.reloaded = true; } };
   vm.runInNewContext(source, {
-    window, document, location, localStorage, Date: FakeDate,
+    window, document, location, localStorage, URL, Date: FakeDate,
     setTimeout(fn, delay) { clock.fire = fn; clock.delay = delay; return 1; },
     clearTimeout() { delete clock.fire; },
   });
@@ -69,11 +69,14 @@ test('opt-in loads GA once, denies ads and tracks only the visible report on cha
   view('compare');
   view('sbom');
   assert.deepEqual(scripts, ['https://www.googletagmanager.com/gtag/js?id=' + id]);
-  const [consent, , config, ...events] = Array.from(window.dataLayer);
+  const [consent, , config, pageView, ...events] = Array.from(window.dataLayer);
   assert.equal(consent[2].analytics_storage, 'granted');
   for (const name of ['ad_storage', 'ad_user_data', 'ad_personalization']) assert.equal(consent[2][name], 'denied');
   assert.equal(config[1], id);
   assert.equal(config[2].allow_google_signals, false);
+  assert.equal(config[2].send_page_view, false);
+  assert.equal(pageView[1], 'page_view');
+  assert.equal(pageView[2].page_referrer, '');
   assert.equal(config[2].page_location, 'https://trust.rustfs.com/');
   assert.deepEqual(events.map(e => [e[1], e[2].report_name]), [
     ['trust_report_view', 'compare'], ['trust_report_view', 'sbom'],
@@ -97,7 +100,7 @@ test('a failed opt-out write drops stale permission and stops sending events', (
   assert.equal(window['ga-disable-' + id], true);
   assert.ok(!location.reloaded);
   window.RFSAnalytics.viewReport('jepsen');
-  assert.ok(!window.dataLayer.some(entry => entry[0] === 'event'));
+  assert.deepEqual(Array.from(window.dataLayer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
 });
 
 test('expiry disables analytics in an open tab, on resume or just before a report event', () => {
@@ -113,7 +116,7 @@ test('expiry disables analytics in an open tab, on resume or just before a repor
     window.RFSAnalytics.viewReport('compare');
     assert.equal(window['ga-disable-' + id], true);
     assert.equal(elements['cookie-banner'].hidden, false);
-    assert.ok(!window.dataLayer.some(entry => entry[0] === 'event'));
+    assert.deepEqual(Array.from(window.dataLayer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
   }
 });
 
@@ -141,10 +144,77 @@ test('static benchmark reports opt in once with a fixed path and a bounded name'
     assert.equal(config.page_path, '/benchmarks/');
     assert.equal(config.page_title, 'RustFS Warp benchmarks');
     const events = entries.filter(e => e[0] === 'event');
-    assert.deepEqual(events.map(e => [e[1], e[2].report_name]), [['trust_report_view', 'benchmark_' + name]]);
+    assert.deepEqual(events.map(e => [e[1], e[2].report_name]), [
+      ['page_view', undefined], ['trust_report_view', 'benchmark_' + name],
+    ]);
     assert.equal(visit(record(false), 'trust.rustfs.com', name).scripts.length, 0);
     assert.equal(visit(record(true), 'localhost', name).scripts.length, 0);
   }
   const unexpected = visit(record(true), 'trust.rustfs.com', 'arbitrary-input');
-  assert.ok(!unexpected.window.dataLayer.some(e => e[0] === 'event'));
+  assert.ok(!unexpected.window.dataLayer.some(e => e[1] === 'trust_report_view'));
+});
+
+test('page views keep canonical paths and referrer origins, without report details', () => {
+  for (const [pathname, benchmark, expected] of [
+    ['/index.html', undefined, '/'], ['/private/', undefined, '/404'],
+    ['/benchmarks/2026-12-31/', 'nightly', '/benchmarks/'],
+  ]) {
+    const { window } = visit(record(true), undefined, benchmark, pathname,
+      'https://rustfs.com/private/path?source=private#private');
+    window.storage({ key });
+    const commands = Array.from(window.dataLayer);
+    const configs = commands.filter(e => e[0] === 'config');
+    const views = commands.filter(e => e[1] === 'page_view');
+    assert.equal(configs.length, 1);
+    assert.equal(configs[0][2].send_page_view, false);
+    assert.equal(views.length, 1);
+    for (const [, , fields] of [...configs, ...views]) {
+      assert.equal(fields.page_referrer, 'https://rustfs.com/');
+      assert.equal(fields.page_location, 'https://trust.rustfs.com' + expected);
+      assert.equal(fields.page_path, expected);
+      assert.ok(fields.page_title);
+    }
+    assert.doesNotMatch(JSON.stringify(commands), /private|2026-12-31/);
+  }
+  for (const referrer of ['', 'invalid', 'data:text/plain,private']) {
+    const { window } = visit(record(true), undefined, undefined, '/', referrer);
+    assert.equal(window.dataLayer.find(e => e[0] === 'config')[2].page_referrer, '');
+  }
+});
+
+test('unrecognized report names and filters are ignored, including on static reports', () => {
+  const { window } = visit(record(true));
+  const reports = ['report', 'compare', 'trends', 'jepsen', 'autotesting', 'fuzz', 's3chaos', 'dst', 'sbom'];
+  for (const name of reports) {
+    window.RFSAnalytics.viewReport(name);
+    window.RFSAnalytics.viewReport(name + '?date=private');
+    window.RFSAnalytics.viewReport(name);
+  }
+  const reportNames = w => Array.from(w.dataLayer)
+    .filter(e => e[1] === 'trust_report_view').map(e => e[2].report_name);
+  assert.deepEqual(reportNames(window), reports);
+  const benchmark = visit(record(true), undefined, 'release');
+  benchmark.window.RFSAnalytics.viewReport('report');
+  assert.deepEqual(reportNames(benchmark.window), ['benchmark_release']);
+});
+
+test('clearing permission across tabs blocks reports and removes only Trust cookies', () => {
+  const { window, document, localStorage } = visit(record(true));
+  const deletions = [];
+  Object.defineProperty(document, 'cookie', {
+    get: () => 'trust_ga=a; trust_ga_123=b; _ga=c; unrelated=d',
+    set: value => deletions.push(value),
+  });
+  localStorage.removeItem(key);
+  window.storage({ key: null });
+  window.RFSAnalytics.viewReport('report');
+  assert.equal(window['ga-disable-' + id], true);
+  assert.equal(window.dataLayer.at(-1)[2].analytics_storage, 'denied');
+  assert.ok(!window.dataLayer.some(e => e[1] === 'trust_report_view'));
+  assert.deepEqual([...new Set(deletions.map(c => c.split('=')[0]))], ['trust_ga', 'trust_ga_123']);
+});
+
+test('static responses retain revalidation while disallowing analytics injection', () => {
+  const headers = fs.readFileSync(path.join(__dirname, '../src/_headers'), 'utf8');
+  assert.match(headers, /^\/\*\n  Cache-Control: public, max-age=0, must-revalidate, no-transform$/m);
 });
