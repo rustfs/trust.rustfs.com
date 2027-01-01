@@ -7,13 +7,16 @@
   const lifetime = 180 * 24 * 60 * 60 * 1000;
   const settings = document.getElementById('cookie-settings');
   const adsOff = { ad_personalization: 'denied', ad_storage: 'denied', ad_user_data: 'denied' };
-  let consent = null;
+  let consent;
   let expiresAt = 0;
   let expiryTimer;
   // The static benchmark generator sets a category. Never use the report
   // filename, date, query string or hash as a page path or event parameter.
   const benchmark = document.body.dataset?.benchmark;
   const isBenchmark = ['archive', 'nightly', 'release', 'baseline'].includes(benchmark);
+  const reportNames = new Set([
+    'report', 'compare', 'trends', 'fuzz', 'jepsen', 'autotesting', 's3chaos', 'dst', 'sbom',
+  ]);
   let currentReport = isBenchmark ? 'benchmark_' + benchmark : undefined;
   let loaded = false;
 
@@ -50,16 +53,24 @@
 
   window.RFSAnalytics = {
     viewReport(name) {
-      if (name === currentReport) return;
+      if (isBenchmark || !reportNames.has(name) || name === currentReport) return;
       currentReport = name;
       trackReport();
     },
   };
 
+  function referrerOrigin() {
+    try {
+      const referrer = new URL(document.referrer);
+      if (referrer.protocol === 'https:' || referrer.protocol === 'http:') return referrer.origin + '/';
+    } catch { /* No referrer, or the browser supplied a non-URL. */ }
+    return '';
+  }
+
   function loadAnalytics() {
     if (location.hostname !== 'trust.rustfs.com') return;
+    window['ga-disable-' + measurementId] = false;
     if (loaded) {
-      window['ga-disable-' + measurementId] = false;
       window.gtag('consent', 'update', { ...adsOff, analytics_storage: 'granted' });
       trackReport();
       return;
@@ -71,28 +82,37 @@
     window.gtag('js', new Date());
     const path = isBenchmark ? '/benchmarks/' :
       location.pathname === '/' || location.pathname === '/index.html' ? '/' : '/404';
+    const page = {
+      page_location: location.origin + path,
+      page_path: path,
+      page_title: isBenchmark ? 'RustFS Warp benchmarks' :
+        path === '/' ? 'RustFS Trust Center' : '404 · RustFS Trust Center',
+      page_referrer: referrerOrigin(),
+    };
     window.gtag('config', measurementId, {
+      ...page,
+      send_page_view: false,
       allow_ad_personalization_signals: false,
       allow_google_signals: false,
       anonymize_ip: true,
       cookie_domain: location.hostname,
       cookie_prefix: 'trust',
-      page_location: location.origin + path,
-      page_path: path,
-      ...(isBenchmark ? { page_title: 'RustFS Warp benchmarks' } : {}),
     });
+    // One view per document. Hash-only tab changes use trust_report_view.
+    window.gtag('event', 'page_view', page);
     trackReport();
 
     const script = document.createElement('script');
     script.async = true;
+    script.referrerPolicy = 'no-referrer';
     script.dataset.cookieCategory = 'analytics';
     script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId;
     document.head.append(script);
   }
 
   function stopAnalytics() {
+    window['ga-disable-' + measurementId] = true;
     if (loaded) {
-      window['ga-disable-' + measurementId] = true;
       window.gtag('consent', 'update', { ...adsOff, analytics_storage: 'denied' });
     }
     // Keep the main site's cookies intact when a visitor opts out here.

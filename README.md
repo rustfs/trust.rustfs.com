@@ -38,9 +38,9 @@ After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<acco
 
 ## Analytics
 
-The Trust Center uses the [rustfs.com GA4 property](https://github.com/rustfs/rustfs.com/blob/main/components/business/cookie-consent.tsx) on `trust.rustfs.com` only. Both the dashboard and 404 page wait for opt-in. Visitors can change their choice in **Cookie settings** in the footer. The choice lasts 180 days on this origin. Revoking it clears the Trust Center’s own analytics cookies.
+The Trust Center uses the [rustfs.com GA4 property](https://github.com/rustfs/rustfs.com/blob/main/components/business/cookie-consent.tsx) on `trust.rustfs.com` only. The dashboard, static benchmark reports and 404 page all wait for opt-in. Visitors can change their choice in **Cookie settings** in the footer. The choice lasts 180 days on this origin. Revoking it clears the Trust Center’s own analytics cookies.
 
-GA4 handles page views. A separate `trust_report_view` event records the active report or tab as `report_name` on opt-in and when the view changes. Changing filters, dates or languages within a view does not fire another report event. Local and preview builds never load the Google tag.
+Each document sends one explicit page view after consent. The shared GA4 stream must have automatic history changes disabled. Only fixed page paths and HTTP(S) referrer origins are sent. HTML responses request `no-transform` to prevent automatic Cloudflare beacon injection. A separate `trust_report_view` event records the active report or tab as `report_name` on opt-in and when the view changes. Changing filters, dates or languages within a view does not fire another report event. Local and preview builds never load the Google tag.
 
 ## How reports get in
 
