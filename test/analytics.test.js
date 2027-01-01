@@ -12,7 +12,7 @@ const record = (analytics, days = 0) => JSON.stringify({
 });
 
 // Exercise the browser entry point without loading any remote code.
-function visit(saved, hostname = 'trust.rustfs.com') {
+function visit(saved, hostname = 'trust.rustfs.com', benchmark) {
   const scripts = [];
   const elements = {};
   const storage = new Map([[key, saved]]);
@@ -28,11 +28,11 @@ function visit(saved, hostname = 'trust.rustfs.com') {
   const document = {
     addEventListener(type, fn) { this[type] = fn; },
     cookie: '',
-    body: { insertAdjacentHTML() {} },
+    body: { dataset: { benchmark }, insertAdjacentHTML() {} },
     head: { append: script => scripts.push(script.src) },
     createElement: () => ({ dataset: {} }),
     getElementById: id => elements[id] ??= {
-      dataset: {}, setAttribute() {}, addEventListener(type, fn) { this[type] = fn; },
+      dataset: {}, querySelectorAll: () => [], setAttribute() {}, addEventListener(type, fn) { this[type] = fn; },
       focus() { document.activeElement = this; },
       matches() { return true; },
       contains(el) { return !!el && (el === elements['cookie-accept'] || el === elements['cookie-reject']); },
@@ -127,4 +127,24 @@ test('closing the banner restores focus only if it was inside', () => {
   localStorage.setItem(key, record(false));
   window.storage({ key });
   assert.equal(document.activeElement, outside);
+});
+
+test('static benchmark reports opt in once with a fixed path and a bounded name', () => {
+  for (const name of ['archive', 'nightly', 'release', 'baseline']) {
+    const page = visit(null, 'trust.rustfs.com', name);
+    assert.equal(page.scripts.length, 0);
+    page.elements['cookie-accept'].click();
+    page.window.storage({ key });
+    const entries = Array.from(page.window.dataLayer);
+    const config = entries.find(e => e[0] === 'config')[2];
+    assert.equal(config.page_location, 'https://trust.rustfs.com/benchmarks/');
+    assert.equal(config.page_path, '/benchmarks/');
+    assert.equal(config.page_title, 'RustFS Warp benchmarks');
+    const events = entries.filter(e => e[0] === 'event');
+    assert.deepEqual(events.map(e => [e[1], e[2].report_name]), [['trust_report_view', 'benchmark_' + name]]);
+    assert.equal(visit(record(false), 'trust.rustfs.com', name).scripts.length, 0);
+    assert.equal(visit(record(true), 'localhost', name).scripts.length, 0);
+  }
+  const unexpected = visit(record(true), 'trust.rustfs.com', 'arbitrary-input');
+  assert.ok(!unexpected.window.dataLayer.some(e => e[0] === 'event'));
 });
