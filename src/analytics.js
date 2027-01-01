@@ -10,7 +10,11 @@
   let consent = null;
   let expiresAt = 0;
   let expiryTimer;
-  let currentReport;
+  // The static benchmark generator sets a category. Never use the report
+  // filename, date, query string or hash as a page path or event parameter.
+  const benchmark = document.body.dataset?.benchmark;
+  const isBenchmark = ['archive', 'nightly', 'release', 'baseline'].includes(benchmark);
+  let currentReport = isBenchmark ? 'benchmark_' + benchmark : undefined;
   let loaded = false;
 
   function readConsent() {
@@ -65,7 +69,8 @@
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag('consent', 'default', { ...adsOff, analytics_storage: 'granted' });
     window.gtag('js', new Date());
-    const path = location.pathname === '/' || location.pathname === '/index.html' ? '/' : '/404';
+    const path = isBenchmark ? '/benchmarks/' :
+      location.pathname === '/' || location.pathname === '/index.html' ? '/' : '/404';
     window.gtag('config', measurementId, {
       allow_ad_personalization_signals: false,
       allow_google_signals: false,
@@ -74,6 +79,7 @@
       cookie_prefix: 'trust',
       page_location: location.origin + path,
       page_path: path,
+      ...(isBenchmark ? { page_title: 'RustFS Warp benchmarks' } : {}),
     });
     trackReport();
 
@@ -176,5 +182,10 @@
   window.addEventListener('pageshow', event => {
     if (event.persisted) applyConsent(readConsent());
   });
+  if (isBenchmark) {
+    banner.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = window.RFS_I18N.t(el.dataset.i18n);
+    });
+  }
   applyConsent(readConsent());
 })();
