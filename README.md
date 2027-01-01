@@ -21,14 +21,15 @@ npm run build     # reports/*.md and reports/{pf,ft,jespen,dst}/*.md → src/*.j
 
 Deployment follows [rustfs/rustfs.com](https://github.com/rustfs/rustfs.com) `.github/workflows/deploy.yml`. Pull requests run `npm ci`, `npm test`, and `npm run build`. A push to `main`, or a manual run from the Actions tab on `main`, does that again, copies `src/` to `dist/`, checks `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, runs `npx wrangler whoami`, then `npx wrangler deploy`. Wrangler is the devDependency in this repo (`wrangler` 4.114.0), not `cloudflare/wrangler-action`.
 
-The Worker is `rustfs-trust`. Unknown paths serve `404.html` (`not_found_handling: 404-page`). Report links use hashes, so they stay on `index.html`.
+The Worker is `rustfs-trust`. Unknown paths serve `404.html` (`not_found_handling: 404-page`). Interactive charts use hash links. Each benchmark also has a static HTML page.
 
-Add the two names as GitHub Actions repository secrets. Do not commit the token or the account id. There is no IndexNow step and no sitemap.
+Add the two names as GitHub Actions repository secrets. Do not commit the token or the account id. The generated sitemap lists the canonical HTML pages.
 
 After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<account-subdomain>.workers.dev`. Attach `trust.rustfs.com` in the Cloudflare dashboard under the Worker's **Domains & Routes** only when the `rustfs.com` zone is on the same account. Cloudflare then creates the proxied DNS record.
 
 ## AI evidence
 
+- [Benchmark archive](https://trust.rustfs.com/benchmarks/) links to a static page per report, its source and measured rows in JSON. The [nightly tables](https://trust.rustfs.com/benchmarks/latest.md) use the latest nightly entry in the summary.
 - [Agent view](https://trust.rustfs.com/agent/) previews the JSON summary and Markdown index in eight interface languages. The source links also work without JavaScript.
 - [llms.txt](https://trust.rustfs.com/llms.txt) points to the summary, full datasets, release evidence and printable report.
 - [Summary API](https://trust.rustfs.com/api/v1/summary.json) includes the latest nightly Warp measurements and the latest day for each test track. Match IDs to `reports.json` and `test-results.json`. The Jepsen source ID uses the repository spelling `jespen`.

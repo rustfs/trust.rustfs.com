@@ -290,6 +290,8 @@ function buildReports(dir = REPORTS_DIR) {
     const chosen = usable || parsed[0];
     const { report, candidate } = chosen;
     if (usable) {
+      // Preserve the actual source selected for this build without changing reports.json.
+      Object.defineProperty(report, 'sourcePath', { value: candidate.rel.split(path.sep).join('/') });
       reports.push(report);
       console.log(`  ok    ${candidate.rel}  GET:${report.get.length} PUT:${report.put.length} MIXED:${report.mixed.length}  ${report.kind}`);
     } else {
@@ -474,7 +476,7 @@ function main() {
   fs.writeFileSync(TEST_OUT_FILE, JSON.stringify(testResults, null, 2) + '\n');
   console.log(`  wrote ${TEST_OUT_FILE} (${testResults.length} daily test reports)`);
   generateEvidence(reports, testResults, path.dirname(OUT_FILE));
-  console.log('  wrote llms.txt and api/v1/summary.json');
+  console.log('  wrote the benchmark archive, sitemap, llms.txt and api/v1/summary.json');
   const pdfInfo = generateTrustPdf(reports, testResults, PDF_OUT_FILE);
   console.log(`  wrote ${PDF_OUT_FILE} (${pdfInfo.pages} page(s), ${pdfInfo.bytes} bytes)`);
 }

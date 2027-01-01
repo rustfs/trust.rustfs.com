@@ -4,11 +4,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { summarizeCategory } = require('./summarize-category');
 
+const { generateBenchmarkPages, reportPath, comparisonNote } = require('./benchmark-pages');
+
 const site = 'https://trust.rustfs.com';
 const endpoints = {
   agent_view: site + '/agent/',
   llms_txt: site + '/llms.txt',
   summary_json: site + '/api/v1/summary.json',
+  benchmarks_html: site + '/benchmarks/',
+  benchmarks_markdown: site + '/benchmarks/latest.md',
   reports_json: site + '/reports.json',
   test_results_json: site + '/test-results.json',
   sbom_json: site + '/sbom.json',
@@ -46,6 +50,7 @@ function latestNightly(reports) {
     kind: latest.kind,
     date: latest.date,
     source: site + '/#performance?mode=report&kind=nightly&id=' + encodeURIComponent(latest.id),
+    report_url: site + reportPath(latest),
     concurrency: latest.config.concurrency,
     duration: latest.config.duration,
     get: rows(latest.get),
@@ -73,6 +78,7 @@ function buildSummary(reports, results) {
     endpoints,
     tracks,
     latest_benchmark: latest,
+    benchmark_comparison_limit: comparisonNote(reports),
   };
 }
 
@@ -94,6 +100,9 @@ function evidenceIndex(summary) {
     '',
     '## Source data',
     '',
+    '- [Benchmark archive](' + endpoints.benchmarks_html + '): Cite one build, operation, object size and hardware setup. Scale qualification is separate from throughput measurements.',
+    '- [Latest nightly tables](' + endpoints.benchmarks_markdown + '): Warp results and links to the measured data.',
+    ...(summary.benchmark_comparison_limit ? ['- ' + summary.benchmark_comparison_limit.note] : []),
     '- [Benchmarks](' + endpoints.reports_json + '): Nightlies, release snapshots and the MinIO baseline. Match by report ID, operation and object size.',
     '- [Daily tests](' + endpoints.test_results_json + '): Match by track ID and inspect suite runs, case outcomes and workflow links. A passing run does not imply every case passed.',
     '- [SBOM and provenance](' + endpoints.sbom_json + '): Release assets by version.',
@@ -104,6 +113,7 @@ function evidenceIndex(summary) {
 
 function generateEvidence(reports, results, dir) {
   const summary = buildSummary(reports, results);
+  generateBenchmarkPages(reports, dir, summary);
   const apiDir = path.join(dir, 'api', 'v1');
   fs.mkdirSync(apiDir, { recursive: true });
   fs.writeFileSync(path.join(apiDir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');

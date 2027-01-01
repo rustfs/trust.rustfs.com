@@ -4,3 +4,6 @@ dist/
 .DS_Store
 /src/llms.txt
 /src/api/v1/summary.json
+/src/benchmarks/
+/src/sitemap.xml
+/src/robots.txt
