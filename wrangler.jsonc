@@ -2,9 +2,42 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "rustfs-trust",
   "compatibility_date": "2026-07-30",
+  "main": "./worker/index.mjs",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Hash routes stay on index.html. Any other path is a missing page.
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/",
+      "/index.html",
+      "/agent",
+      "/agent/",
+      "/llms.txt",
+      "/llms-full.txt",
+      "/index.md",
+      "/api/*",
+      "/reports.json",
+      "/test-results.json",
+      "/benchmarks",
+      "/benchmarks/*",
+      "/jepsen",
+      "/jepsen/*",
+      "/dst",
+      "/dst/*",
+      "/s3chaos",
+      "/s3chaos/*",
+      "/autotesting",
+      "/autotesting/*",
+      "/fuzz",
+      "/fuzz/*",
+      "/.well-known/*"
+    ]
   }
 }
