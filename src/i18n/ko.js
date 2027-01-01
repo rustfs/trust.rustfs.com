@@ -649,6 +649,16 @@
         TIMEOUT: '시간 초과',
       },
     },
+    consent: {
+      title: '분석용 쿠키',
+      description: '동의하시면 Google Analytics를 사용해 방문자가 어떤 보고서를 읽는지 파악합니다. 광고 기능은 꺼져 있습니다.',
+      policy: '쿠키 정책',
+      accept: '분석 허용',
+      reject: '분석 거부',
+      settings: '쿠키 설정',
+      enabled: '분석이 켜져 있습니다.',
+      disabled: '분석이 꺼져 있습니다.',
+    },
     footer: {
       tagline: '바이트 단위로 검증하는 AI 인프라.',
       stripeAria: 'EC 4+2 스트라이프: 데이터 샤드 4개, 패리티 샤드 2개',

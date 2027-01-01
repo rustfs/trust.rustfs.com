@@ -27,6 +27,12 @@ Add the two names as GitHub Actions repository secrets. Do not commit the token 
 
 After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<account-subdomain>.workers.dev`. Attach `trust.rustfs.com` in the Cloudflare dashboard under the Worker's **Domains & Routes** only when the `rustfs.com` zone is on the same account. Cloudflare then creates the proxied DNS record.
 
+## Analytics
+
+The Trust Center uses the [rustfs.com GA4 property](https://github.com/rustfs/rustfs.com/blob/main/components/business/cookie-consent.tsx) on `trust.rustfs.com` only. Both the dashboard and 404 page wait for opt-in. Visitors can change their choice in **Cookie settings** in the footer. The choice lasts 180 days on this origin. Revoking it clears the Trust Center’s own analytics cookies.
+
+GA4 handles page views. A separate `trust_report_view` event records the active report or tab as `report_name` on opt-in and when the view changes. Changing filters, dates or languages within a view does not fire another report event. Local and preview builds never load the Google tag.
+
 ## How reports get in
 
 Root-level `reports/YYYY-MM-DD.md` files contain warp benchmark measurements for the Reports, Compare, and Trends views. Daily suite results are stored as `reports/{pf,ft,jespen,dst}/YYYY-MM-DD.md`. The Jepsen directory is spelled `jespen`. Performance and functional workflows publish `pf` and `ft`; the nightly Jepsen gate publishes `jespen`; mainline production DST publishes `dst`. Run `npm run build` to generate both `src/reports.json` and `src/test-results.json`. The deploy workflow rebuilds both data files from Markdown before publishing.

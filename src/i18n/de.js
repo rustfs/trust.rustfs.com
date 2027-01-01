@@ -649,6 +649,16 @@
         TIMEOUT: 'TIMEOUT',
       },
     },
+    consent: {
+      title: 'Analyse-Cookies',
+      description: 'Mit Ihrer Zustimmung erfassen wir mit Google Analytics, welche Berichte gelesen werden. Werbefunktionen sind deaktiviert.',
+      policy: 'Cookie-Richtlinie',
+      accept: 'Analyse erlauben',
+      reject: 'Analyse ablehnen',
+      settings: 'Cookie-Einstellungen',
+      enabled: 'Die Analyse ist aktiviert.',
+      disabled: 'Die Analyse ist deaktiviert.',
+    },
     footer: {
       tagline: 'KI-Infrastruktur — Byte für Byte nachgewiesen.',
       stripeAria: 'EC-4+2-Stripe: vier Datenshards, zwei Paritätsshards',

@@ -649,6 +649,16 @@
         TIMEOUT: 'タイムアウト',
       },
     },
+    consent: {
+      title: 'アクセス解析用 Cookie',
+      description: '同意いただいた場合にのみ、Google Analytics でどのレポートが読まれているかを調べます。広告機能は無効です。',
+      policy: 'Cookie ポリシー',
+      accept: '解析を許可',
+      reject: '解析を拒否',
+      settings: 'Cookie 設定',
+      enabled: 'アクセス解析はオンです。',
+      disabled: 'アクセス解析はオフです。',
+    },
     footer: {
       tagline: 'AI 時代のインフラを、1 バイト単位の精度で。',
       stripeAria: 'EC 4+2 ストライプ：データシャード 4、パリティシャード 2',

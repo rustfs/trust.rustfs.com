@@ -649,6 +649,16 @@
         TIMEOUT: 'TIMEOUT',
       },
     },
+    consent: {
+      title: 'Analytics cookies',
+      description: 'With your permission, we use Google Analytics to see which reports people read. Advertising features are off.',
+      policy: 'Cookie policy',
+      accept: 'Allow analytics',
+      reject: 'Reject analytics',
+      settings: 'Cookie settings',
+      enabled: 'Analytics is on.',
+      disabled: 'Analytics is off.',
+    },
     footer: {
       tagline: 'AI infrastructure, accounted for byte by byte.',
       stripeAria: 'EC 4+2 stripe: four data shards, two parity shards',

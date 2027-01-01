@@ -649,6 +649,16 @@
         TIMEOUT: 'TIEMPO AGOTADO',
       },
     },
+    consent: {
+      title: 'Cookies de análisis',
+      description: 'Con su permiso, usamos Google Analytics para saber qué informes se leen. Las funciones publicitarias están desactivadas.',
+      policy: 'Política de cookies',
+      accept: 'Permitir análisis',
+      reject: 'Rechazar análisis',
+      settings: 'Configuración de cookies',
+      enabled: 'El análisis está activado.',
+      disabled: 'El análisis está desactivado.',
+    },
     footer: {
       tagline: 'Infraestructura de IA, verificada byte a byte.',
       stripeAria: 'Banda EC 4+2: cuatro fragmentos de datos y dos de paridad',
