@@ -3,9 +3,31 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { buildReports } = require('../build');
+const { buildReports, parseReport } = require('../build');
 const { generateEvidence } = require('../scripts/generate-evidence');
-const { reportDate, reportPath } = require('../scripts/benchmark-pages');
+const { reportDate, reportPath, comparisonNote } = require('../scripts/benchmark-pages');
+
+test('release caveats compare measured rows by operation and size with a half-overlap threshold', () => {
+  // Use subsets of the published GET tables. No measurements are synthesized.
+  const release = (id, sizes) => {
+    const file = id + '.md';
+    const text = fs.readFileSync(path.join(__dirname, '../reports', file), 'utf8');
+    const { get } = parseReport(text, file);
+    const selected = sizes.map(size => get.find(row => row.size === size));
+    assert.ok(selected.every(Boolean));
+    return { id, get: selected, put: [], mixed: [] };
+  };
+  const a = release('Release-1-0-5', ['1KiB', '4KiB', '16KiB', '128KiB', '1MiB']);
+  const b = sizes => release('Release-1-0-7', sizes);
+
+  // 4 KiB and 16 KiB match, while 1 KiB, 128 KiB and 1 MiB differ.
+  // 8 MiB is only in the second selection and must not enter the denominator.
+  const half = ['8MiB', '128KiB', '16KiB', '4KiB', '1KiB'];
+  assert.match(comparisonNote([a, b(half)]).note, /2 of 4 matched rows/);
+  assert.equal(comparisonNote([a, b([...half, '1MiB'])]), null);
+  assert.equal(comparisonNote([a, b(['8MiB'])]), null);
+  assert.equal(comparisonNote([a]), null);
+});
 
 test('benchmark pages use the selected data source and preserve measured rows and caveats', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trust-benchmarks-'));
@@ -17,6 +39,16 @@ test('benchmark pages use the selected data source and preserve measured rows an
   const summary = JSON.parse(read('api/v1/summary.json'));
   const latest = read('benchmarks/latest.md');
   const sitemap = read('sitemap.xml');
+  const caveat = summary.benchmark_comparison_limit;
+  assert.deepEqual(caveat.reports, ['Release-1-0-5', 'Release-1-0-7']);
+  assert.match(caveat.note, /27 of 30 matched rows/);
+  assert.ok(latest.includes(caveat.note));
+  assert.ok(read('llms.txt').includes(caveat.note));
+
+  const promotion = /\b(?:minio\s+alternatives?|alternatives?\s+to\s+minio)\b/i;
+  for (const text of [archive, latest, read('llms.txt'), JSON.stringify(summary)]) {
+    assert.doesNotMatch(text, promotion);
+  }
   assert.ok(latest.includes(summary.latest_benchmark.report_url));
   assert.ok(read('robots.txt').includes(summary.site + '/sitemap.xml'));
   assert.doesNotMatch(sitemap, /\.json|\.md|\.txt/);
@@ -33,11 +65,13 @@ test('benchmark pages use the selected data source and preserve measured rows an
     assert.ok(data.source_url.endsWith('/reports/' + report.sourcePath));
     assert.ok(html.includes(data.source_url));
     assert.ok(fs.existsSync(path.join(__dirname, '../reports', report.sourcePath)));
-    if (summary.benchmark_comparison_limit?.reports.includes(report.id)) {
-      assert.equal(data.limitation, summary.benchmark_comparison_limit.note);
-      assert.ok(html.includes(data.limitation));
-      assert.ok(latest.includes(data.limitation));
-      assert.ok(read('llms.txt').includes(data.limitation));
+    const affected = caveat.reports.includes(report.id);
+    assert.equal(data.limitation, affected ? caveat.note : undefined);
+    assert.equal(html.includes(caveat.note), affected);
+    assert.doesNotMatch(html, promotion);
+    if (report.kind === 'minio') {
+      assert.match(html, /<h1[^>]*>MinIO baseline<\/h1>/);
+      assert.ok(data.build && report.software.startsWith(data.build));
     }
     for (const op of ['get', 'put', 'mixed']) {
       assert.deepEqual(data[op], report[op]);
