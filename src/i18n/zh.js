@@ -649,6 +649,18 @@
         TIMEOUT: '超时',
       },
     },
+    agent: {
+      title: '面向 AI 智能体的验证数据',
+      description: '查看验证摘要或数据来源索引，复制文件内容后即可分享给 AI 智能体。',
+      document: '文档',
+      summary: '验证摘要（JSON）',
+      index: '数据来源索引（Markdown）',
+      open: '打开原文',
+      sources: '源文件',
+      loading: '正在加载预览…',
+      error: '预览加载失败。请打开原文或刷新页面。',
+      copyError: '复制失败。请手动复制选中的文本。',
+    },
     consent: {
       title: '统计分析 Cookie',
       description: '经您同意后，我们会使用 Google Analytics 了解访客阅读了哪些报告。广告功能已关闭。',

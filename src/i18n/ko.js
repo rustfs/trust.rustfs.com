@@ -649,6 +649,18 @@
         TIMEOUT: '시간 초과',
       },
     },
+    agent: {
+      title: 'AI 에이전트용 검증 데이터',
+      description: '검증 요약이나 출처 목록을 확인하고 파일 내용을 복사해 AI 에이전트와 공유하세요.',
+      document: '문서',
+      summary: '검증 요약 (JSON)',
+      index: '출처 목록 (Markdown)',
+      open: '원본 열기',
+      sources: '원본 파일',
+      loading: '미리보기를 불러오는 중…',
+      error: '미리보기를 불러올 수 없습니다. 원본 파일을 열거나 페이지를 새로 고치세요.',
+      copyError: '복사하지 못했습니다. 선택한 텍스트를 직접 복사하세요.',
+    },
     consent: {
       title: '분석용 쿠키',
       description: '동의하시면 Google Analytics를 사용해 방문자가 어떤 보고서를 읽는지 파악합니다. 광고 기능은 꺼져 있습니다.',

@@ -649,6 +649,18 @@
         TIMEOUT: 'TIEMPO AGOTADO',
       },
     },
+    agent: {
+      title: 'Datos de verificación para agentes de IA',
+      description: 'Consulte el resumen de verificación o el índice de fuentes. Copie el contenido del archivo para compartirlo con un agente de IA.',
+      document: 'Documento',
+      summary: 'Resumen de verificación (JSON)',
+      index: 'Índice de fuentes (Markdown)',
+      open: 'Abrir original',
+      sources: 'Fuentes de datos',
+      loading: 'Cargando vista previa…',
+      error: 'No se pudo cargar la vista previa. Abra el archivo original o vuelva a cargar la página.',
+      copyError: 'No se pudo copiar el texto. Copie manualmente el texto seleccionado.',
+    },
     consent: {
       title: 'Cookies de análisis',
       description: 'Con su permiso, usamos Google Analytics para saber qué informes se leen. Las funciones publicitarias están desactivadas.',

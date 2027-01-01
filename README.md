@@ -27,6 +27,14 @@ Add the two names as GitHub Actions repository secrets. Do not commit the token 
 
 After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<account-subdomain>.workers.dev`. Attach `trust.rustfs.com` in the Cloudflare dashboard under the Worker's **Domains & Routes** only when the `rustfs.com` zone is on the same account. Cloudflare then creates the proxied DNS record.
 
+## AI evidence
+
+- [Agent view](https://trust.rustfs.com/agent/) previews the JSON summary and Markdown index in eight interface languages. The source links also work without JavaScript.
+- [llms.txt](https://trust.rustfs.com/llms.txt) points to the summary, full datasets, release evidence and printable report.
+- [Summary API](https://trust.rustfs.com/api/v1/summary.json) includes the latest nightly Warp measurements and the latest day for each test track. Match IDs to `reports.json` and `test-results.json`. The Jepsen source ID uses the repository spelling `jespen`.
+
+`npm run build` regenerates the index and summary from the same parsed reports as the dashboard and PDF. These two outputs are ignored by Git and published as static assets. Dates refer to reports, not the build time. A missing track or nightly is `null`. Run verdicts count all attempts on that day. Case totals cover only the runs indicated by `runs_with_case_counts`, with `reported_cases: null` when no case data was supplied.
+
 ## Analytics
 
 The Trust Center uses the [rustfs.com GA4 property](https://github.com/rustfs/rustfs.com/blob/main/components/business/cookie-consent.tsx) on `trust.rustfs.com` only. Both the dashboard and 404 page wait for opt-in. Visitors can change their choice in **Cookie settings** in the footer. The choice lasts 180 days on this origin. Revoking it clears the Trust Center’s own analytics cookies.
