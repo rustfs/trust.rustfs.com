@@ -8,6 +8,8 @@
   const settings = document.getElementById('cookie-settings');
   const adsOff = { ad_personalization: 'denied', ad_storage: 'denied', ad_user_data: 'denied' };
   let consent = null;
+  let expiresAt = 0;
+  let expiryTimer;
   let currentReport;
   let loaded = false;
 
@@ -16,14 +18,27 @@
       const record = JSON.parse(localStorage.getItem(storageKey));
       if (record?.version !== 1 || typeof record.analytics !== 'boolean') return null;
       const age = Date.now() - Date.parse(record.updatedAt);
-      return age >= 0 && age <= lifetime ? record.analytics : null;
+      return age >= 0 && age < lifetime ? record : null;
     } catch {
       return null;
     }
   }
 
+  function checkExpiry() {
+    clearTimeout(expiryTimer);
+    if (!expiresAt) return;
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      applyConsent(null);
+      return;
+    }
+    // The 180-day lifetime exceeds the browser's signed 32-bit timeout limit.
+    expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 0x7fffffff));
+  }
+
   // Only the router's canonical names go to GA, never search terms, dates or raw hashes.
   function trackReport() {
+    if (consent && Date.now() >= expiresAt) checkExpiry();
     if (loaded && consent && currentReport) {
       window.gtag('event', 'trust_report_view', { report_name: currentReport });
     }
@@ -86,7 +101,7 @@
       }
     } catch { /* Cookies may be blocked. */ }
     // Only unload the tag if a reload cannot restore stale permission.
-    if (loaded && readConsent() === false) location.reload();
+    if (loaded && readConsent()?.analytics === false) location.reload();
   }
 
   // The same data-i18n pass translates these controls on both entry pages.
@@ -111,18 +126,24 @@
   const accept = document.getElementById('cookie-accept');
 
   function showBanner(open) {
+    if (!open && banner.contains(document.activeElement)) {
+      // Restore keyboard focus without scrolling pointer users down to the footer.
+      settings.focus({ preventScroll: !document.activeElement.matches(':focus-visible') });
+    }
     banner.hidden = !open;
     settings.setAttribute('aria-expanded', String(open));
     title.dataset.i18n = consent === null ? 'consent.title' : consent ? 'consent.enabled' : 'consent.disabled';
     title.textContent = window.RFS_I18N.t(title.dataset.i18n);
   }
 
-  function applyConsent(value) {
+  function applyConsent(record) {
+    expiresAt = record ? Date.parse(record.updatedAt) + lifetime : 0;
     const previous = consent;
-    consent = value;
-    showBanner(value === null);
-    if (value === previous) return;
-    if (value) loadAnalytics();
+    consent = record?.analytics ?? null;
+    showBanner(consent === null);
+    checkExpiry();
+    if (consent === previous) return;
+    if (consent) loadAnalytics();
     else stopAnalytics();
   }
 
@@ -136,7 +157,7 @@
         try { localStorage.removeItem(storageKey); } catch { /* Storage is blocked. */ }
       }
     }
-    applyConsent(analytics);
+    applyConsent(record);
   }
 
   settings.hidden = false;
@@ -148,6 +169,9 @@
   reject.addEventListener('click', () => saveConsent(false));
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) applyConsent(readConsent());
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkExpiry();
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted) applyConsent(readConsent());

@@ -21,19 +21,31 @@ function visit(saved, hostname = 'trust.rustfs.com') {
     setItem: (k, v) => storage.set(k, v),
     removeItem: k => storage.delete(k),
   };
+  const clock = { offset: 0 };
+  class FakeDate extends Date {
+    static now() { return Date.now() + clock.offset; }
+  }
   const document = {
+    addEventListener(type, fn) { this[type] = fn; },
     cookie: '',
     body: { insertAdjacentHTML() {} },
     head: { append: script => scripts.push(script.src) },
     createElement: () => ({ dataset: {} }),
     getElementById: id => elements[id] ??= {
       dataset: {}, setAttribute() {}, addEventListener(type, fn) { this[type] = fn; },
+      focus() { document.activeElement = this; },
+      matches() { return true; },
+      contains(el) { return !!el && (el === elements['cookie-accept'] || el === elements['cookie-reject']); },
     },
   };
   const window = { RFS_I18N: { t: k => k }, addEventListener(type, fn) { this[type] = fn; } };
   const location = { hostname, origin: 'https://' + hostname, pathname: '/', reload() { this.reloaded = true; } };
-  vm.runInNewContext(source, { window, document, location, localStorage });
-  return { window, location, localStorage, scripts, elements };
+  vm.runInNewContext(source, {
+    window, document, location, localStorage, Date: FakeDate,
+    setTimeout(fn, delay) { clock.fire = fn; clock.delay = delay; return 1; },
+    clearTimeout() { delete clock.fire; },
+  });
+  return { window, document, location, localStorage, scripts, elements, clock };
 }
 
 test('no GA for missing, expired, malformed or refused consent, or on a preview host', () => {
@@ -86,4 +98,33 @@ test('a failed opt-out write drops stale permission and stops sending events', (
   assert.ok(!location.reloaded);
   window.RFSAnalytics.viewReport('jepsen');
   assert.ok(!window.dataLayer.some(entry => entry[0] === 'event'));
+});
+
+test('expiry disables analytics in an open tab, on resume or just before a report event', () => {
+  for (const trigger of ['timer', 'resume', 'report']) {
+    const { clock, window, document, elements } = visit(record(true));
+    assert.ok(clock.delay > 0 && clock.delay <= 0x7fffffff);
+    clock.offset += 179 * 86400000;
+    clock.fire();
+    assert.ok(clock.delay > 0 && clock.delay <= 86400000);
+    clock.offset += 86400000;
+    if (trigger === 'timer') clock.fire();
+    if (trigger === 'resume') document.visibilitychange();
+    window.RFSAnalytics.viewReport('compare');
+    assert.equal(window['ga-disable-' + id], true);
+    assert.equal(elements['cookie-banner'].hidden, false);
+    assert.ok(!window.dataLayer.some(entry => entry[0] === 'event'));
+  }
+});
+
+test('closing the banner restores focus only if it was inside', () => {
+  const { elements, document, window, localStorage } = visit();
+  elements['cookie-accept'].focus();
+  elements['cookie-accept'].click();
+  assert.equal(document.activeElement, elements['cookie-settings']);
+  const outside = {};
+  document.activeElement = outside;
+  localStorage.setItem(key, record(false));
+  window.storage({ key });
+  assert.equal(document.activeElement, outside);
 });
