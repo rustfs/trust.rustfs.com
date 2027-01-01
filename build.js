@@ -5,6 +5,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { generateEvidence } = require('./scripts/generate-evidence');
 const { generateTrustPdf } = require('./scripts/generate-pdf');
 
 const REPORTS_DIR = path.join(__dirname, 'reports');
@@ -472,6 +473,8 @@ function main() {
   fs.mkdirSync(path.dirname(TEST_OUT_FILE), { recursive: true });
   fs.writeFileSync(TEST_OUT_FILE, JSON.stringify(testResults, null, 2) + '\n');
   console.log(`  wrote ${TEST_OUT_FILE} (${testResults.length} daily test reports)`);
+  generateEvidence(reports, testResults, path.dirname(OUT_FILE));
+  console.log('  wrote llms.txt and api/v1/summary.json');
   const pdfInfo = generateTrustPdf(reports, testResults, PDF_OUT_FILE);
   console.log(`  wrote ${PDF_OUT_FILE} (${pdfInfo.pages} page(s), ${pdfInfo.bytes} bytes)`);
 }

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evidence for AI agents · RustFS Trust Center</title>
+  <meta name="description" content="Read and copy the RustFS verification summary and source index. Inspect the benchmark reports, test results, and software bill of materials.">
+  <link rel="canonical" href="https://trust.rustfs.com/agent/">
+  <link rel="alternate" type="application/json" href="/api/v1/summary.json">
+  <link rel="describedby" href="/llms.txt">
+  <link rel="icon" href="/assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/agent/agent.css">
+  <script>
+    (function () {
+      let mode = 'system';
+      try { mode = localStorage.getItem('rfs-theme') || mode; } catch {}
+      const system = matchMedia('(prefers-color-scheme: dark)');
+      function applyTheme() {
+        document.documentElement.classList.toggle('dark', mode === 'dark' || (mode === 'system' && system.matches));
+      }
+      applyTheme();
+      if (mode === 'system') system.addEventListener('change', applyTheme);
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="nav.skip">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="brand-home" href="/" aria-labelledby="agent-home">
+        <img class="logo logo-light" src="/assets/logo/rustfs-wordmark.svg" alt="RustFS" width="118" height="20">
+        <img class="logo logo-dark" src="/assets/logo/rustfs-wordmark-white.svg" alt="RustFS" width="118" height="20">
+      </a>
+      <span class="select" hidden><select id="agent-language" aria-label="Language"></select></span>
+    </div>
+  </header>
+
+  <main class="container suite-stage" id="main">
+    <div class="suite-intro">
+      <p class="eyebrow"><a href="/" id="agent-home" data-i18n="notfound.openTrust">Open Trust Center</a></p>
+      <h1 class="hero-headline" data-i18n="agent.title">Evidence for AI agents</h1>
+      <p class="lede" data-i18n="agent.description">Read the verification summary or the source index. Copy either file to share it with an AI agent.</p>
+    </div>
+
+    <div id="agent-reader" hidden>
+      <div class="suite-toolbar">
+        <label class="field field-grow">
+          <span class="field-label" data-i18n="agent.document">Document</span>
+          <span class="select">
+            <select id="agent-doc">
+              <option value="/api/v1/summary.json" data-i18n="agent.summary">Verification summary (JSON)</option>
+              <option value="/llms.txt" data-i18n="agent.index">Source index (Markdown)</option>
+            </select>
+          </span>
+        </label>
+        <a class="btn btn-outline" id="agent-open" href="/api/v1/summary.json" data-i18n="agent.open">Open original</a>
+      </div>
+      <p id="agent-status" role="status"></p>
+      <div class="code" hidden>
+        <div class="code-bar">
+          <span id="agent-path" class="code-name"></span>
+          <button class="code-copy" id="agent-copy" type="button">
+            <svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.75 8.75h10.5v10.5H8.75zM15.25 8.75v-4H4.75v10.5h4"/></svg>
+            <svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            <span aria-live="polite" data-i18n="perf.copy">Copy</span>
+          </button>
+        </div>
+        <pre id="agent-preview" dir="ltr" lang="en" tabindex="0" aria-labelledby="agent-path"></pre>
+      </div>
+    </div>
+
+    <nav class="agent-sources" aria-labelledby="agent-sources-title">
+      <h2 class="panel-title" id="agent-sources-title" data-i18n="agent.sources">Source files</h2>
+      <a href="/api/v1/summary.json"><code>summary.json</code></a>
+      <a href="/llms.txt"><code>llms.txt</code></a>
+      <a href="/reports.json"><code>reports.json</code></a>
+      <a href="/test-results.json"><code>test-results.json</code></a>
+      <a href="/sbom.json"><code>sbom.json</code></a>
+    </nav>
+  </main>
+
+  <script src="/i18n/en.js"></script>
+  <script src="/i18n/zh.js"></script>
+  <script src="/i18n/ja.js"></script>
+  <script src="/i18n/ko.js"></script>
+  <script src="/i18n/fr.js"></script>
+  <script src="/i18n/de.js"></script>
+  <script src="/i18n/es.js"></script>
+  <script src="/i18n/ar.js"></script>
+  <script src="/i18n/index.js"></script>
+  <script src="/agent/agent.js"></script>
+</body>
+</html>

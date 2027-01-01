@@ -649,6 +649,18 @@
         TIMEOUT: 'TIMEOUT',
       },
     },
+    agent: {
+      title: 'Prüfdaten für KI-Agenten',
+      description: 'Lesen Sie die Zusammenfassung der Prüfungen oder das Quellenverzeichnis. Kopieren Sie den Dateiinhalt, um ihn mit einem KI-Agenten zu teilen.',
+      document: 'Dokument',
+      summary: 'Prüfübersicht (JSON)',
+      index: 'Quellenverzeichnis (Markdown)',
+      open: 'Original öffnen',
+      sources: 'Quelldateien',
+      loading: 'Vorschau wird geladen…',
+      error: 'Die Vorschau konnte nicht geladen werden. Öffnen Sie die Originaldatei oder laden Sie die Seite neu.',
+      copyError: 'Kopieren fehlgeschlagen. Kopieren Sie den markierten Text manuell.',
+    },
     consent: {
       title: 'Analyse-Cookies',
       description: 'Mit Ihrer Zustimmung erfassen wir mit Google Analytics, welche Berichte gelesen werden. Werbefunktionen sind deaktiviert.',

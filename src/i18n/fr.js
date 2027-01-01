@@ -649,6 +649,18 @@
         TIMEOUT: 'DÉLAI EXPIRÉ',
       },
     },
+    agent: {
+      title: 'Données de vérification pour les agents IA',
+      description: 'Consultez la synthèse des vérifications ou l’index des sources. Copiez le contenu du fichier pour le partager avec un agent IA.',
+      document: 'Document',
+      summary: 'Synthèse des vérifications (JSON)',
+      index: 'Index des sources (Markdown)',
+      open: 'Ouvrir l’original',
+      sources: 'Fichiers sources',
+      loading: 'Chargement de l’aperçu…',
+      error: 'Impossible de charger l’aperçu. Ouvrez le fichier original ou rechargez la page.',
+      copyError: 'Échec de la copie. Copiez manuellement le texte sélectionné.',
+    },
     consent: {
       title: 'Cookies de mesure d’audience',
       description: 'Avec votre accord, nous utilisons Google Analytics pour savoir quels rapports sont consultés. Les fonctions publicitaires sont désactivées.',

@@ -649,6 +649,18 @@
         TIMEOUT: 'TIMEOUT',
       },
     },
+    agent: {
+      title: 'Evidence for AI agents',
+      description: 'Read the verification summary or the source index. Copy either file to share it with an AI agent.',
+      document: 'Document',
+      summary: 'Verification summary (JSON)',
+      index: 'Source index (Markdown)',
+      open: 'Open original',
+      sources: 'Source files',
+      loading: 'Loading preview…',
+      error: 'The preview could not load. Open the original file or reload the page.',
+      copyError: 'Copy failed. Copy the selected text manually.',
+    },
     consent: {
       title: 'Analytics cookies',
       description: 'With your permission, we use Google Analytics to see which reports people read. Advertising features are off.',
