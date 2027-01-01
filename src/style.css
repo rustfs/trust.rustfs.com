@@ -1256,3 +1256,11 @@ h2.modal-title {
   .agent-page .brand-home .logo { width: 78px; }
   .agent-page .mode-seg { padding: 0 6px; }
 }
+
+/* Static Warp report archive. Keep the data readable without chart scripts. */
+.benchmark-page { padding-block: 40px 64px; }
+.benchmark-page .block-head { gap: 12px; }
+.benchmark-page .spec dd, .benchmark-page .wrap-cell { font-family: var(--font-num); }
+.benchmark-page .lede, .benchmark-page .source, .benchmark-page .eyebrow { overflow-wrap: anywhere; }
+.benchmark-links { margin: 20px 0 28px; font-size: 14px; line-height: 2; }
+.benchmark-note { margin: 18px 0; font-family: var(--font-num); }

@@ -24,6 +24,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
+const { generateBenchmarkPages, reportDate, reportPath, comparisonNote } = require('./benchmark-pages');
 const SITE_URL = 'https://trust.rustfs.com';
 const MAIN_SITE_URL = 'https://rustfs.com';
 const DOCS_URL = 'https://docs.rustfs.com/en';
@@ -124,7 +125,7 @@ function fmtNum(val, digits = 1) {
 function latestByKind(reports, kind) {
   const list = reports
     .filter(r => r.kind === kind)
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+    .sort((a, b) => (reportDate(b) || '').localeCompare(reportDate(a) || '') || String(b.id).localeCompare(String(a.id)));
   return list[0] || null;
 }
 
@@ -245,8 +246,10 @@ function renderBenchmarkTable(rows, kind) {
 function renderReportMarkdownBlock(report) {
   if (!report) return '_No published report available._\n';
   const out = [];
-  out.push(`### ${report.title} (${report.date})`);
+  const date = reportDate(report);
+  out.push(`### ${report.title}${date && !report.title.includes(date) ? ` (${date})` : ''}`);
   out.push('');
+  out.push(`- **[Citable HTML report](${SITE_URL}${reportPath(report)})**`);
   out.push(`- **Report ID**: \`${report.id}\``);
   out.push(`- **Set**: \`${report.kind}\``);
   if (report.config && (report.config.concurrency || report.config.duration)) {
@@ -342,6 +345,8 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     fs.unlinkSync(legacyCard);
   }
 
+  const comparison = comparisonNote(reports);
+  generateBenchmarkPages(reports, srcDir, { site: SITE_URL, sanitizeText, fmtSize, comparison });
   const latestNightly = latestByKind(reports, 'nightly');
   const latestRelease = latestByKind(reports, 'snapshot');
   const minioBaseline = latestByKind(reports, 'minio');
@@ -359,7 +364,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
 
   const dates = [
     latestNightly && latestNightly.date,
-    latestRelease && latestRelease.date,
+    latestRelease && reportDate(latestRelease),
     latestJepsen && latestJepsen.date,
     latestDst && latestDst.date,
     latestFt && latestFt.date,
@@ -375,6 +380,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     description: 'Open, reproducible verification data for RustFS: Jepsen distributed consistency and expansion gates, Warp S3 benchmarks, Deterministic Simulation Testing (DST), Auto-testing, and cargo-fuzz.',
     license: 'Apache-2.0',
     latest_data_date: latestOverallDate,
+    benchmark_comparison_limit: comparison,
     scale_qualification: {
       max_nodes_validated: 256,
       max_drives_validated: 4096,
@@ -386,6 +392,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
       llms_txt: `${SITE_URL}/llms.txt`,
       llms_full_txt: `${SITE_URL}/llms-full.txt`,
       markdown_index: `${SITE_URL}/index.md`,
+      benchmarks_html: `${SITE_URL}/benchmarks/`,
       benchmarks_markdown: `${SITE_URL}/benchmarks/latest.md`,
       jepsen_markdown: `${SITE_URL}/jepsen/latest.md`,
       dst_markdown: `${SITE_URL}/dst/latest.md`,
@@ -404,7 +411,8 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     },
     latest_benchmark: primaryBench ? {
       id: primaryBench.id,
-      date: primaryBench.date,
+      date: reportDate(primaryBench),
+      report_url: `${SITE_URL}${reportPath(primaryBench)}`,
       kind: primaryBench.kind,
       title: primaryBench.title,
       config: primaryBench.config,
@@ -414,14 +422,16 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     } : null,
     latest_release_benchmark: latestRelease ? {
       id: latestRelease.id,
-      date: latestRelease.date,
+      date: reportDate(latestRelease),
+      report_url: `${SITE_URL}${reportPath(latestRelease)}`,
       title: latestRelease.title,
       get: latestRelease.get,
       put: latestRelease.put,
     } : null,
     minio_baseline: minioBaseline ? {
       id: minioBaseline.id,
-      date: minioBaseline.date,
+      date: reportDate(minioBaseline),
+      report_url: `${SITE_URL}${reportPath(minioBaseline)}`,
       title: minioBaseline.title,
       get: minioBaseline.get,
       put: minioBaseline.put,
@@ -454,8 +464,8 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   const benchmarksMd = [
     '---',
     'title: "RustFS Warp Performance Benchmarks (Latest)"',
-    `canonical: "${SITE_URL}/#performance"`,
-    `updated: "${primaryBench ? primaryBench.date : latestOverallDate}"`,
+    `canonical: "${SITE_URL}/benchmarks/"`,
+    `updated: "${(primaryBench && reportDate(primaryBench)) || latestOverallDate}"`,
     'license: "Apache-2.0"',
     '---',
     '',
@@ -465,6 +475,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     '',
     `Total published benchmark reports: **${reports.length}**. Full historical JSON: ${SITE_URL}/reports.json`,
     '',
+    ...(comparison ? [`> ${comparison.note}`, ''] : []),
     '## Latest Nightly Benchmark',
     '',
     renderReportMarkdownBlock(latestNightly),
@@ -599,6 +610,7 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     `- [LLMs Index (llms.txt)](${SITE_URL}/llms.txt)`,
     `- [Full Verification Corpus (llms-full.txt)](${SITE_URL}/llms-full.txt)`,
     `- [Compact JSON Summary API (${summarySizeLabel})](${SITE_URL}/api/v1/summary.json)`,
+    `- [Warp benchmark archive (HTML)](${SITE_URL}/benchmarks/)`,
     `- [Latest Warp Benchmarks (Markdown)](${SITE_URL}/benchmarks/latest.md)`,
     `- [Latest Jepsen Verification (Markdown)](${SITE_URL}/jepsen/latest.md)`,
     `- [Latest DST & S3 Chaos (Markdown)](${SITE_URL}/dst/latest.md)`,
@@ -637,6 +649,8 @@ function generateAiArtifacts(reports, testResults, srcDir) {
     '## Core Verification Reports (Markdown)',
     '',
     `- [Executive Verification Summary](${SITE_URL}/index.md): Compact overview of latest benchmark, Jepsen, DST, Auto-testing, and Fuzz metrics with scenario-level pass counts.`,
+    ...(comparison ? [`- **Comparison limit**: ${comparison.note}`] : []),
+    `- [Warp benchmark archive](${SITE_URL}/benchmarks/): Cite the report for the exact build and workload. Scale qualification is separate from these throughput measurements.`,
     `- [Latest Warp Benchmarks](${SITE_URL}/benchmarks/latest.md): GET, PUT, and MIXED throughput (MiB/s, obj/s) and latency (Avg, P50, P90, P99, TTFB) for RustFS Nightly, latest Release, and MinIO baseline.`,
     `- [Latest Jepsen Verification](${SITE_URL}/jepsen/latest.md): Distributed consistency, linearizability, and hot/cold pool expansion gate scenario results.`,
     `- [Latest DST & S3 Chaos](${SITE_URL}/dst/latest.md): Deterministic simulation testing invariants and fault-injection results.`,
@@ -853,30 +867,12 @@ function generateAiArtifacts(reports, testResults, srcDir) {
   writeFileEnsureDir(path.join(srcDir, 'robots.txt'), robotsTxt);
 
   // 9. sitemap.xml
-  const sitemapUrls = [
-    { loc: `${SITE_URL}/`, priority: '1.0', changefreq: 'daily' },
-    { loc: `${SITE_URL}/agent/`, priority: '0.9', changefreq: 'daily' },
-    { loc: `${SITE_URL}/llms.txt`, priority: '0.9', changefreq: 'daily' },
-    { loc: `${SITE_URL}/llms-full.txt`, priority: '0.8', changefreq: 'daily' },
-    { loc: `${SITE_URL}/index.md`, priority: '0.8', changefreq: 'daily' },
-    { loc: `${SITE_URL}/benchmarks/latest.md`, priority: '0.8', changefreq: 'daily' },
-    { loc: `${SITE_URL}/jepsen/latest.md`, priority: '0.8', changefreq: 'daily' },
-    { loc: `${SITE_URL}/dst/latest.md`, priority: '0.8', changefreq: 'daily' },
-    { loc: `${SITE_URL}/autotesting/latest.md`, priority: '0.8', changefreq: 'daily' },
-    { loc: `${SITE_URL}/fuzz/index.md`, priority: '0.7', changefreq: 'weekly' },
-    { loc: `${SITE_URL}/api/v1/summary.json`, priority: '0.8', changefreq: 'daily' },
-  ];
+  // Only canonical HTML pages. A report date is not a content revision time.
+  const sitemapPaths = ['/', '/agent/', '/benchmarks/', ...reports.map(reportPath)];
   const sitemapXml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...sitemapUrls.map(u => [
-      '  <url>',
-      `    <loc>${u.loc}</loc>`,
-      `    <lastmod>${latestOverallDate}</lastmod>`,
-      `    <changefreq>${u.changefreq}</changefreq>`,
-      `    <priority>${u.priority}</priority>`,
-      '  </url>',
-    ].join('\n')),
+    ...sitemapPaths.map(p => `  <url><loc>${SITE_URL}${p}</loc></url>`),
     '</urlset>',
     '',
   ].join('\n');

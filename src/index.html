@@ -55,7 +55,7 @@
               "@type": "Dataset",
               "name": "RustFS Warp S3 Performance Benchmarks",
               "description": "Nightly, release, and MinIO baseline Warp S3 throughput (MiB/s, obj/s) and latency (Avg, P50, P90, P99, TTFB) measurements.",
-              "url": "https://trust.rustfs.com/#performance",
+              "url": "https://trust.rustfs.com/benchmarks/",
               "license": "https://www.apache.org/licenses/LICENSE-2.0",
               "distribution": [
                 { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "https://trust.rustfs.com/benchmarks/latest.md" },
@@ -407,7 +407,10 @@
           <section class="block" aria-labelledby="report-table-title">
             <div class="block-head">
               <p class="eyebrow" data-i18n="perf.resultsEyebrow">Results</p>
-              <h2 class="block-title" id="report-table-title" data-i18n="perf.byObjectSize">By object size</h2>
+              <div class="block-head-row">
+                <h2 class="block-title" id="report-table-title" data-i18n="perf.byObjectSize">By object size</h2>
+                <a href="/benchmarks/" data-i18n="footer.trustLinks.performance">Performance Benchmarks</a>
+              </div>
             </div>
             <div id="report-table" class="table-wrap"></div>
           </section>

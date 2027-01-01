@@ -2,7 +2,7 @@
  * Cloudflare Worker for trust.rustfs.com:
  * - RFC 9110 Content Negotiation with full quality-weight precedence:
  *     - `Accept: application/json` vs `Accept: text/markdown` (or `text/x-markdown`) vs `text/html`
- * - Human browser fallback on virtual pillar paths (`/benchmarks/`, `/jepsen/`, `/dst/`, `/s3chaos/`, `/autotesting/`, `/fuzz/`) -> 302 to `/#<tab>`
+ * - Human browser fallback on virtual pillar paths (`/jepsen/`, `/dst/`, `/s3chaos/`, `/autotesting/`, `/fuzz/`) -> 302 to `/#<tab>`
  * - CORS (`Access-Control-Allow-Origin: *`) + `OPTIONS` preflight for browser-based AI agents
  * - RFC 8288 `Link` discovery headers + `Content-Signal` headers (suppressed on 404 HTML responses)
  * - Accurate `x-markdown-tokens` on both `GET` and `HEAD` without returning a body on `HEAD`
@@ -55,8 +55,6 @@ const PATH_TO_MARKDOWN = Object.assign(Object.create(null), {
 });
 
 const VIRTUAL_PATH_TO_HASH = Object.assign(Object.create(null), {
-  '/benchmarks': '/#performance',
-  '/benchmarks/': '/#performance',
   '/jepsen': '/#jepsen',
   '/jepsen/': '/#jepsen',
   '/dst': '/#s3chaos',
@@ -196,9 +194,9 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    // 1. Canonical redirect /agent -> /agent/ preserving query string (?from=...)
-    if (url.pathname === '/agent') {
-      const target = new URL('/agent/' + url.search, url.origin);
+    // 1. Keep the trailing slash on HTML entry points and preserve query strings.
+    if (url.pathname === '/agent' || (url.pathname === '/benchmarks' && !prefersMarkdown(request.headers.get('Accept')))) {
+      const target = new URL(url.pathname + '/' + url.search, url.origin);
       return new Response(null, {
         status: 301,
         headers: { Location: target.toString() },
@@ -276,7 +274,11 @@ export default {
       const headers = new Headers(response.headers);
       if (contentType.includes('text/html') && response.ok) {
         headers.set('Vary', 'Accept');
-        headers.set('Link', DISCOVERY_LINK_HEADER);
+        if (url.pathname.startsWith('/benchmarks/')) {
+          headers.set('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
+        } else {
+          headers.set('Link', DISCOVERY_LINK_HEADER);
+        }
       }
       if (isMachinePath(url.pathname)) {
         applyCors(headers);
