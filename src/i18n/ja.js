@@ -663,7 +663,7 @@
     },
     consent: {
       title: 'アクセス解析用 Cookie',
-      description: '同意いただいた場合にのみ、Google Analytics でどのレポートが読まれているかを調べます。広告機能は無効です。',
+      description: '同意いただいた場合、Google Analytics と PostHog でレポートの閲覧状況を分析します。PostHog は同意いただいた RustFS サイト間でのみ訪問履歴を関連付けます。広告機能は無効です。',
       policy: 'Cookie ポリシー',
       accept: '解析を許可',
       reject: '解析を拒否',

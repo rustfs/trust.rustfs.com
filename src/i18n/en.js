@@ -663,7 +663,7 @@
     },
     consent: {
       title: 'Analytics cookies',
-      description: 'With your permission, we use Google Analytics to see which reports people read. Advertising features are off.',
+      description: 'With your permission, Google Analytics and PostHog measure report views. PostHog links visits across RustFS sites where you opt in. Advertising features are off.',
       policy: 'Cookie policy',
       accept: 'Allow analytics',
       reject: 'Reject analytics',

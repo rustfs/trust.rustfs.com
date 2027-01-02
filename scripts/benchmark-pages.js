@@ -85,6 +85,7 @@ function page({ title, heading, label, description, url, content, dataset, categ
   </footer>
   <script src="/i18n/en.js"></script>
   <script src="/i18n/index.js"></script>
+  <script src="/posthog.js"></script>
   <script src="/analytics.js"></script>` : ''}
 </body>
 </html>

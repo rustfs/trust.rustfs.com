@@ -663,7 +663,7 @@
     },
     consent: {
       title: 'Cookies de mesure d’audience',
-      description: 'Avec votre accord, nous utilisons Google Analytics pour savoir quels rapports sont consultés. Les fonctions publicitaires sont désactivées.',
+      description: 'Avec votre accord, Google Analytics et PostHog mesurent les consultations des rapports. PostHog relie vos visites sur les sites RustFS où vous y consentez. Les fonctions publicitaires sont désactivées.',
       policy: 'Politique relative aux cookies',
       accept: 'Autoriser la mesure',
       reject: 'Refuser la mesure',

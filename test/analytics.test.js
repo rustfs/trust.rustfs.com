@@ -7,8 +7,8 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../src/analytics.js'), 'utf8');
 const key = 'rustfs-cookie-consent';
 const id = 'G-TWW7WMTWL9';
-const record = (analytics, days = 0) => JSON.stringify({
-  version: 1, analytics, updatedAt: new Date(Date.now() - days * 86400000).toISOString(),
+const record = (analytics, days = 0, version = 2) => JSON.stringify({
+  version, analytics, updatedAt: new Date(Date.now() - days * 86400000).toISOString(),
 });
 
 // Exercise the browser entry point without loading any remote code.
@@ -67,14 +67,64 @@ function visit(saved, hostname = 'trust.rustfs.com', benchmark, pathname = '/', 
     },
   };
   const window = { removeEventListener(type) { delete this[type]; }, BroadcastChannel: stores.BroadcastChannel, RFS_I18N: { t: k => k }, addEventListener(type, fn) { this[type] = fn; } };
+  const posthog = [];
+  window.RustFSPostHog = {
+    capture(event, path, fields) { posthog.push([event, path, fields?.report_name]); },
+    reset() { posthog.push(['reset']); },
+  };
   const location = { hostname, origin: 'https://' + hostname, pathname, search: '?q=private', hash: '#private', reload() { this.reloaded = true; } };
   vm.runInNewContext(source, {
     window, document, location, localStorage, sessionStorage, URL, DOMException, Date: FakeDate,
     setTimeout(fn, delay) { clock.fire = fn; clock.delay = delay; return 1; },
     clearTimeout() { delete clock.fire; },
   });
-  return { window, document, location, localStorage, sessionStorage, scripts, elements, clock, frames, sent, layer: window.dataLayer };
+  return { window, document, location, localStorage, sessionStorage, scripts, elements, clock, frames, sent, posthog, layer: window.dataLayer };
 }
+
+test('the local client loads before consent handling on all public entry points', () => {
+  for (const name of ['src/index.html', 'src/404.html', 'scripts/benchmark-pages.js']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
+    assert.match(html, /<script src="\/?posthog\.js"><\/script>\s*<script src="\/?analytics\.js">/);
+  }
+});
+
+test('new analytics requires fresh opt-in, without discarding earlier refusals', () => {
+  for (const allow of [true, false]) {
+    const page = visit(record(allow, 0, 1));
+    assert.equal(page.elements['cookie-banner'].hidden, !allow);
+    assert.equal(page.scripts.length, 0);
+    assert.deepEqual(page.posthog, []);
+  }
+});
+
+test('PostHog receives only canonical views after consent and resets on withdrawal', () => {
+  const page = visit();
+  const view = page.window.RFSAnalytics.viewReport;
+  view('report');
+  view('compare');
+  assert.deepEqual(page.posthog, []);
+  page.elements['cookie-accept'].click();
+  view('compare');
+  view('fuzz?private');
+  view('fuzz');
+  page.localStorage.setItem(key, record(false));
+  view('jepsen'); // Storage events are asynchronous.
+  page.window.storage({ key });
+  view('report');
+  assert.deepEqual(page.posthog, [
+    ['$pageview', '/', undefined],
+    ['trust_report_view', '/', 'compare'],
+    ['trust_report_view', '/', 'fuzz'],
+    ['reset'],
+  ]);
+  const report = visit(record(true), undefined, 'nightly', '/benchmarks/2026-12-31/');
+  assert.deepEqual(report.posthog, [
+    ['$pageview', '/benchmarks/', undefined],
+    ['trust_report_view', '/benchmarks/', 'benchmark_nightly'],
+  ]);
+  assert.deepEqual(visit(record(true), undefined, undefined, '/private/').posthog, [['$pageview', '/404', undefined]]);
+  assert.deepEqual(visit(record(true), 'localhost').posthog, []);
+});
 
 test('no GA for missing, expired, malformed or refused consent, or on a preview host', () => {
   const denied = record(false);
@@ -82,6 +132,7 @@ test('no GA for missing, expired, malformed or refused consent, or on a preview 
     const page = visit(saved);
     assert.equal(page.scripts.length, 0);
     assert.equal(page.window.gtag, undefined);
+    assert.deepEqual(page.posthog, []);
     assert.equal(page.elements['cookie-banner'].hidden, saved === denied);
   }
   assert.equal(visit(record(true), 'localhost').scripts.length, 0);
@@ -220,7 +271,7 @@ test('unwritable or silently ignored grants never load analytics', () => {
 
 test('expiry disables analytics in an open tab, on resume or just before a report event', () => {
   for (const trigger of ['timer', 'resume', 'report']) {
-    const { clock, layer, window, document, elements } = visit(record(true));
+    const { clock, layer, window, document, elements, posthog } = visit(record(true));
     assert.ok(clock.delay > 0 && clock.delay <= 0x7fffffff);
     clock.offset += 179 * 86400000;
     clock.fire();
@@ -231,6 +282,7 @@ test('expiry disables analytics in an open tab, on resume or just before a repor
     window.RFSAnalytics.viewReport('compare');
     assert.equal(window['ga-disable-' + id], true);
     assert.equal(elements['cookie-banner'].hidden, false);
+    assert.deepEqual(posthog, [['$pageview', '/', undefined], ['reset']]);
     assert.deepEqual(Array.from(layer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
   }
 });
