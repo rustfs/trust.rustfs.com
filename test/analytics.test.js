@@ -23,6 +23,26 @@ function storageFrom(saved) {
 
 function visit(saved, hostname = 'trust.rustfs.com', benchmark, pathname = '/', referrer = '', stores = {}) {
   const scripts = [];
+  const frames = [];
+  const sent = [];
+  function makeFrame() {
+    const tag = {
+      fetch(url) { sent.push(['fetch', url]); return Promise.resolve(); },
+      navigator: { sendBeacon(url) { sent.push(['beacon', url]); return true; } },
+    };
+    const doc = {
+      createElement: type => ({ type, dataset: {} }),
+      location: { pathname: '/analytics/' }, getElementById: id => id === 'trust-tag',
+      head: { append(element) {
+        if (element.type === 'script') scripts.push(element.src);
+        if (element.type === 'meta') doc.policy = element.content;
+      } },
+    };
+    return {
+      contentWindow: tag, contentDocument: doc, style: {}, setAttribute() {},
+      remove() { this.removed = true; },
+    };
+  }
   const elements = {};
   const localStorage = stores.localStorage || storageFrom(saved);
   const sessionStorage = stores.sessionStorage || storageFrom();
@@ -32,10 +52,13 @@ function visit(saved, hostname = 'trust.rustfs.com', benchmark, pathname = '/', 
   }
   const document = {
     addEventListener(type, fn) { this[type] = fn; },
-    cookie: '', referrer,
-    body: { dataset: { benchmark }, insertAdjacentHTML() {} },
-    head: { append: script => scripts.push(script.src) },
-    createElement: () => ({ dataset: {} }),
+    cookie: stores.cookie || '', referrer,
+    body: {
+      dataset: { benchmark }, insertAdjacentHTML() {},
+      append(frame) { frames.push(frame); if (!stores.delay) frame.onload(); },
+    },
+    documentElement: { scrollHeight: 1000 },
+    createElement(type) { assert.equal(type, 'iframe'); return makeFrame(); },
     getElementById: id => elements[id] ??= {
       dataset: {}, querySelectorAll: () => [], setAttribute() {}, addEventListener(type, fn) { this[type] = fn; },
       focus() { document.activeElement = this; },
@@ -43,14 +66,14 @@ function visit(saved, hostname = 'trust.rustfs.com', benchmark, pathname = '/', 
       contains(el) { return !!el && (el === elements['cookie-accept'] || el === elements['cookie-reject']); },
     },
   };
-  const window = { BroadcastChannel: stores.BroadcastChannel, RFS_I18N: { t: k => k }, addEventListener(type, fn) { this[type] = fn; } };
+  const window = { removeEventListener(type) { delete this[type]; }, BroadcastChannel: stores.BroadcastChannel, RFS_I18N: { t: k => k }, addEventListener(type, fn) { this[type] = fn; } };
   const location = { hostname, origin: 'https://' + hostname, pathname, search: '?q=private', hash: '#private', reload() { this.reloaded = true; } };
   vm.runInNewContext(source, {
-    window, document, location, localStorage, sessionStorage, URL, Date: FakeDate,
+    window, document, location, localStorage, sessionStorage, URL, DOMException, Date: FakeDate,
     setTimeout(fn, delay) { clock.fire = fn; clock.delay = delay; return 1; },
     clearTimeout() { delete clock.fire; },
   });
-  return { window, document, location, localStorage, sessionStorage, scripts, elements, clock };
+  return { window, document, location, localStorage, sessionStorage, scripts, elements, clock, frames, sent, layer: window.dataLayer };
 }
 
 test('no GA for missing, expired, malformed or refused consent, or on a preview host', () => {
@@ -89,23 +112,23 @@ test('opt-in loads GA once, denies ads and tracks only the visible report on cha
 });
 
 test('withdrawal in a second tab disables analytics before reloading', () => {
-  const { localStorage, window, location } = visit(record(true));
+  const { localStorage, layer, window, location } = visit(record(true));
   localStorage.setItem(key, record(false));
   window.storage({ key });
   assert.equal(window['ga-disable-' + id], true);
-  assert.equal(window.dataLayer.at(-1)[2].analytics_storage, 'denied');
+  assert.equal(layer.at(-1)[2].analytics_storage, 'denied');
   assert.equal(location.reloaded, true);
 });
 
 test('a failed opt-out write drops stale permission and stops sending events', () => {
-  const { localStorage, window, location, elements } = visit(record(true));
+  const { localStorage, layer, window, location, elements } = visit(record(true));
   localStorage.setItem = () => { throw new Error('storage full'); };
   elements['cookie-reject'].click();
   assert.equal(localStorage.getItem(key), null);
   assert.equal(window['ga-disable-' + id], true);
   assert.ok(!location.reloaded);
   window.RFSAnalytics.viewReport('jepsen');
-  assert.deepEqual(Array.from(window.dataLayer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
+  assert.deepEqual(Array.from(layer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
 });
 
 function resume(stores) {
@@ -133,7 +156,7 @@ test('a failed withdrawal overrides a readable opt-in on resume and reload until
     page.window.storage({ key });
     page.window.RFSAnalytics.viewReport('compare');
     assert.equal(page.window['ga-disable-' + id], true);
-    assert.ok(!page.window.dataLayer.some(e => e[1] === 'trust_report_view'));
+    assert.ok(!page.layer.some(e => e[1] === 'trust_report_view'));
     assert.equal(resume(page).scripts.length, 0);
     restore();
     const next = resume(page);
@@ -155,7 +178,7 @@ test('memory-only denial and read-only storage cannot re-enable analytics', () =
     page.window.pageshow({ persisted: true });
     page.window.storage({ key: null });
     assert.equal(page.window['ga-disable-' + id], true);
-    assert.equal(page.window.dataLayer.at(-1)[2].analytics_storage, 'denied');
+    assert.equal(page.layer.at(-1)[2].analytics_storage, 'denied');
     assert.equal(resume(page).scripts.length, 0);
   }
 });
@@ -197,7 +220,7 @@ test('unwritable or silently ignored grants never load analytics', () => {
 
 test('expiry disables analytics in an open tab, on resume or just before a report event', () => {
   for (const trigger of ['timer', 'resume', 'report']) {
-    const { clock, window, document, elements } = visit(record(true));
+    const { clock, layer, window, document, elements } = visit(record(true));
     assert.ok(clock.delay > 0 && clock.delay <= 0x7fffffff);
     clock.offset += 179 * 86400000;
     clock.fire();
@@ -208,7 +231,7 @@ test('expiry disables analytics in an open tab, on resume or just before a repor
     window.RFSAnalytics.viewReport('compare');
     assert.equal(window['ga-disable-' + id], true);
     assert.equal(elements['cookie-banner'].hidden, false);
-    assert.deepEqual(Array.from(window.dataLayer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
+    assert.deepEqual(Array.from(layer).filter(e => e[0] === 'event').map(e => e[1]), ['page_view']);
   }
 });
 
@@ -291,7 +314,7 @@ test('unrecognized report names and filters are ignored, including on static rep
 });
 
 test('clearing permission across tabs blocks reports and removes only Trust cookies', () => {
-  const { window, document, localStorage } = visit(record(true));
+  const { layer, window, document, localStorage } = visit(record(true));
   const deletions = [];
   Object.defineProperty(document, 'cookie', {
     get: () => 'trust_ga=a; trust_ga_123=b; _ga=c; unrelated=d',
@@ -301,12 +324,125 @@ test('clearing permission across tabs blocks reports and removes only Trust cook
   window.storage({ key: null });
   window.RFSAnalytics.viewReport('report');
   assert.equal(window['ga-disable-' + id], true);
-  assert.equal(window.dataLayer.at(-1)[2].analytics_storage, 'denied');
-  assert.ok(!window.dataLayer.some(e => e[1] === 'trust_report_view'));
+  assert.equal(layer.at(-1)[2].analytics_storage, 'denied');
+  assert.ok(!layer.some(e => e[1] === 'trust_report_view'));
   assert.deepEqual([...new Set(deletions.map(c => c.split('=')[0]))], ['trust_ga', 'trust_ga_123']);
 });
 
 test('static responses retain revalidation while disallowing analytics injection', () => {
   const headers = fs.readFileSync(path.join(__dirname, '../src/_headers'), 'utf8');
   assert.match(headers, /^\/\*\n  Cache-Control: public, max-age=0, must-revalidate, no-transform$/m);
+});
+
+test('the SDK frame is inert on direct visits and cannot request analytics on its own', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../src/analytics/index.html'), 'utf8');
+  assert.match(html, /name="robots" content="noindex,nofollow"/);
+  assert.match(html, /name="referrer" content="no-referrer"/);
+  assert.doesNotMatch(html, /<script|\bsrc=|\bon\w+=|postMessage|googletagmanager/i);
+  assert.equal(visit(null).frames.length, 0);
+  assert.equal(visit(record(false)).frames.length, 0);
+});
+
+test('withdrawal cancels a pending frame load even when it completes after re-consent', () => {
+  const page = resume({ localStorage: storageFrom(record(true)), delay: true });
+  const first = page.frames[0];
+  assert.equal(first.src, '/analytics/');
+  assert.equal(first.referrerPolicy, 'no-referrer');
+  const load = first.onload;
+  page.elements['cookie-reject'].click();
+  assert.equal(first.removed, true);
+  assert.equal(page.window.gtag, undefined);
+  page.elements['cookie-accept'].click();
+  load();
+  assert.equal(page.scripts.length, 0);
+  page.frames[1].onload();
+  assert.equal(page.scripts.length, 1);
+});
+
+test('a withdrawn SDK batch stays cancelled after a fresh opt-in', async () => {
+  const page = visit(record(true));
+  const old = page.frames[0];
+  const tag = old.contentWindow;
+  const send = tag.fetch;
+  const beacon = tag.navigator.sendBeacon;
+  await send('before');
+  assert.equal(beacon('before'), true);
+  const restore = blockWrites(page.localStorage);
+  page.elements['cookie-reject'].click();
+  assert.equal(old.removed, true);
+  assert.equal(old.contentDocument.policy, "default-src 'none'");
+  assert.equal(tag['ga-disable-' + id], true);
+  assert.equal(page.window.dataLayer, undefined);
+  assert.equal(page.window.fetch, undefined);
+  assert.equal(beacon('after'), false);
+  await assert.rejects(send('after'), { name: 'AbortError' });
+  restore();
+  page.elements['cookie-accept'].click();
+  assert.equal(beacon('stale'), false);
+  await assert.rejects(send('stale'), { name: 'AbortError' });
+  await page.frames[1].contentWindow.fetch('new');
+  assert.deepEqual(page.sent, [['fetch', 'before'], ['beacon', 'before'], ['fetch', 'new']]);
+});
+
+test('pending transports check expiry and storage before a timer or storage event runs', async () => {
+  for (const action of ['expired', 'cleared', 'revoked']) {
+    const page = visit(record(true));
+    const tag = page.frames[0].contentWindow;
+    if (action === 'expired') page.clock.offset = 181 * 86400000;
+    if (action === 'cleared') page.localStorage.removeItem(key);
+    if (action === 'revoked') page.localStorage.setItem(key, record(false));
+    await assert.rejects(tag.fetch('pending'), { name: 'AbortError' });
+    assert.equal(tag.navigator.sendBeacon('pending'), false);
+    assert.deepEqual(page.sent, []);
+  }
+});
+
+test('only real document scrolls reaching 90% are counted once after consent', () => {
+  const { window, layer, elements } = visit(record(true));
+  window.innerHeight = 500;
+  window.scrollY = 399;
+  window.scroll();
+  assert.equal(layer.filter(e => e[1] === 'scroll').length, 0);
+  window.scrollY++;
+  window.scroll();
+  window.scroll();
+  assert.equal(layer.filter(e => e[1] === 'scroll').length, 1);
+  elements['cookie-reject'].click();
+  assert.equal(window.scroll, undefined);
+});
+
+test('a fresh tab checks the host-only fallback before restoring a stale grant', () => {
+  const page = visit(record(true));
+  const restore = blockWrites(page.localStorage);
+  page.elements['cookie-reject'].click();
+  restore();
+  const cookie = page.document.cookie;
+  assert.match(cookie, /^__Host-rustfs-analytics-off=1; Max-Age=15552000; Path=\/; Secure; SameSite=Lax$/);
+  const next = resume({ localStorage: page.localStorage, cookie });
+  assert.equal(next.frames.length, 0);
+  next.elements['cookie-accept'].click();
+  assert.match(next.document.cookie, /Max-Age=0/);
+  assert.equal(next.frames.length, 1);
+});
+
+test('blocked session storage does not prevent a durable opt-in or opt-out', () => {
+  const localStorage = storageFrom();
+  const sessionStorage = storageFrom();
+  sessionStorage.getItem = () => { throw new Error('unavailable'); };
+  blockWrites(sessionStorage);
+  const page = resume({ localStorage, sessionStorage });
+  page.elements['cookie-accept'].click();
+  assert.equal(page.scripts.length, 1);
+  page.elements['cookie-reject'].click();
+  const fresh = resume({ localStorage, sessionStorage });
+  assert.equal(fresh.frames.length, 0);
+  assert.equal(fresh.elements['cookie-banner'].hidden, true);
+});
+
+test('a waking tab checks a failed withdrawal even without a broadcast channel', () => {
+  const page = visit(record(true));
+  page.document.cookie = '__Host-rustfs-analytics-off=1';
+  page.document.visibilitychange();
+  assert.equal(page.window.gtag, undefined);
+  assert.equal(page.frames[0].removed, true);
 });

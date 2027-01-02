@@ -17,3 +17,8 @@
 /benchmarks/latest.md
   Content-Type: text/markdown; charset=utf-8
   CDN-Cache-Control: no-store
+
+/analytics/
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'none'
