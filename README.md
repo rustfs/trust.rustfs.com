@@ -38,7 +38,9 @@ After the secrets exist, the workers.dev hostname is `https://rustfs-trust.<acco
 
 ## Analytics
 
-The Trust Center uses the [rustfs.com GA4 property](https://github.com/rustfs/rustfs.com/blob/main/components/business/cookie-consent.tsx) on `trust.rustfs.com` only. The dashboard, static benchmark reports and 404 page all wait for opt-in. Visitors can change their choice in **Cookie settings** in the footer. The choice lasts 180 days on this origin. Revoking it clears the Trust Center’s own analytics cookies.
+The Trust Center uses the [rustfs.com GA4 property](https://github.com/rustfs/rustfs.com/blob/main/components/business/cookie-consent.tsx) and PostHog on `trust.rustfs.com` only. The dashboard, static benchmark reports and 404 page all wait for opt-in. Visitors can change their choice in **Cookie settings** in the footer. The choice lasts 180 days on this origin. A prior Google-only opt-in does not authorize PostHog. Existing refusals remain in effect.
+
+The local [PostHog client](src/posthog.js) sends explicit `$pageview` and `trust_report_view` events using the fixed paths and report categories below. It does not record sessions or capture interactions automatically. Participating RustFS sites use the same random visitor ID (180 days) and session ID (30 minutes), each only after its own opt-in. Revoking consent here clears both shared IDs and the Trust Center’s Google cookies. It leaves other sites’ consent choices intact.
 
 After consent, a dedicated same-origin frame hosts the Google tag. Its [empty document](src/analytics/index.html) has no tracking code on direct visits and is excluded from indexing. Revoking consent closes the frame and drops pending analytics batches without overriding the dashboard’s network APIs. Requests already in flight cannot be recalled. If saving a withdrawal fails, a host-only denial cookie and tab storage help prevent an old grant from being restored. Scroll measurement uses the visible document’s 90% threshold.
 

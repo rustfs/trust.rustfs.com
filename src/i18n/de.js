@@ -663,7 +663,7 @@
     },
     consent: {
       title: 'Analyse-Cookies',
-      description: 'Mit Ihrer Zustimmung erfassen wir mit Google Analytics, welche Berichte gelesen werden. Werbefunktionen sind deaktiviert.',
+      description: 'Mit Ihrer Zustimmung erfassen Google Analytics und PostHog, welche Berichte Sie lesen. PostHog verknüpft Ihre Besuche auf RustFS-Websites, auf denen Sie zugestimmt haben. Werbefunktionen sind deaktiviert.',
       policy: 'Cookie-Richtlinie',
       accept: 'Analyse erlauben',
       reject: 'Analyse ablehnen',

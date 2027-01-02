@@ -663,7 +663,7 @@
     },
     consent: {
       title: '분석용 쿠키',
-      description: '동의하시면 Google Analytics를 사용해 방문자가 어떤 보고서를 읽는지 파악합니다. 광고 기능은 꺼져 있습니다.',
+      description: '동의하시면 Google Analytics와 PostHog로 보고서 조회 수를 측정합니다. PostHog는 분석에 동의한 RustFS 사이트 간에만 방문 기록을 연결합니다. 광고 기능은 꺼져 있습니다.',
       policy: '쿠키 정책',
       accept: '분석 허용',
       reject: '분석 거부',

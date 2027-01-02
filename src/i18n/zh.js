@@ -663,7 +663,7 @@
     },
     consent: {
       title: '统计分析 Cookie',
-      description: '经您同意后，我们会使用 Google Analytics 了解访客阅读了哪些报告。广告功能已关闭。',
+      description: '经您同意后，我们会使用 Google Analytics 和 PostHog 统计报告浏览量。PostHog 仅在您同意统计的 RustFS 站点间关联访问记录。广告功能已关闭。',
       policy: 'Cookie 政策',
       accept: '允许统计',
       reject: '拒绝统计',

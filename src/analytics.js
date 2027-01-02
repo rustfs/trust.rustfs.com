@@ -1,8 +1,9 @@
-/* Match rustfs.com's opt-in GA4 settings. Consent is local to the Trust Center. */
+/* GA4 and PostHog share one opt-in, local to the Trust Center. */
 (function () {
   'use strict';
 
   const measurementId = 'G-TWW7WMTWL9';
+  const policyVersion = 2;
   const storageKey = 'rustfs-cookie-consent';
   const denialKey = storageKey + '-denied';
   const probeKey = storageKey + '-probe-' + Math.random().toString(36).slice(2);
@@ -19,6 +20,8 @@
   // filename, date, query string or hash as a page path or event parameter.
   const benchmark = document.body.dataset?.benchmark;
   const isBenchmark = ['archive', 'nightly', 'release', 'baseline'].includes(benchmark);
+  const path = isBenchmark ? '/benchmarks/' :
+    location.pathname === '/' || location.pathname === '/index.html' ? '/' : '/404';
   const reportNames = new Set([
     'report', 'compare', 'trends', 'fuzz', 'jepsen', 'autotesting', 's3chaos', 'dst', 'sbom',
   ]);
@@ -57,7 +60,9 @@
       let denied = memoryDenial;
       try { denied ||= JSON.parse(sessionStorage.getItem(denialKey)); } catch { /* Optional tab storage. */ }
       const record = denied || JSON.parse(localStorage.getItem(storageKey));
-      if (record?.version !== 1 || typeof record.analytics !== 'boolean') return null;
+      // Honor earlier refusals, but require fresh consent for the new provider.
+      if (record?.version !== policyVersion && !(record?.version === 1 && record.analytics === false)) return null;
+      if (typeof record.analytics !== 'boolean') return null;
       const age = Date.now() - Date.parse(record.updatedAt);
       if (!(age >= 0 && age < lifetime)) return null;
       if (record.analytics && (denied || hasDenialCookie() || (verifyWrite && !canWriteConsent()))) return null;
@@ -79,11 +84,13 @@
     expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 0x7fffffff));
   }
 
-  // Only the router's canonical names go to GA, never search terms, dates or raw hashes.
+  // Only send canonical report names, never search terms, dates or raw hashes.
   function trackReport() {
     if (consent && Date.now() >= expiresAt) checkExpiry();
-    if (analyticsFrame && consent && currentReport) {
-      window.gtag('event', 'trust_report_view', { report_name: currentReport });
+    if (analyticsFrame && consent && currentReport && readConsent(false)?.analytics === true) {
+      const fields = { report_name: currentReport };
+      window.gtag('event', 'trust_report_view', fields);
+      window.RustFSPostHog?.capture('trust_report_view', path, fields);
     }
   }
 
@@ -130,8 +137,6 @@
     };
     window.gtag('consent', 'default', { ...adsOff, analytics_storage: 'granted' });
     window.gtag('js', new Date());
-    const path = isBenchmark ? '/benchmarks/' :
-      location.pathname === '/' || location.pathname === '/index.html' ? '/' : '/404';
     const page = {
       page_location: location.origin + path,
       page_path: path,
@@ -150,6 +155,7 @@
     });
     // One view on opt-in. Hash-only tab changes use trust_report_view.
     window.gtag('event', 'page_view', page);
+    if (readConsent(false)?.analytics === true) window.RustFSPostHog?.capture('$pageview', path);
     trackReport();
 
     window.addEventListener('scroll', trackScroll, { passive: true });
@@ -189,6 +195,8 @@
     window['ga-disable-' + measurementId] = true;
     const frame = analyticsFrame;
     if (frame) {
+      // Never erase a sibling site's identifier on a first visit with no decision.
+      window.RustFSPostHog?.reset();
       frame.onload = null;
       window.removeEventListener('scroll', trackScroll);
       const doc = frame.contentDocument;
@@ -208,7 +216,7 @@
       delete window.gtag;
       delete window.dataLayer;
     }
-    // Keep the main site's cookies intact when a visitor opts out here.
+    // Keep the main site's Google cookies intact when a visitor opts out here.
     try {
       for (const part of document.cookie.split(';')) {
         const name = part.split('=')[0].trim();
@@ -277,14 +285,14 @@
       withdrawals = new window.BroadcastChannel(denialKey);
       withdrawals.onmessage = event => {
         if (event.data !== 'withdraw') return;
-        rememberDenial({ analytics: false, updatedAt: new Date().toISOString(), version: 1 });
+        rememberDenial({ analytics: false, updatedAt: new Date().toISOString(), version: policyVersion });
         applyConsent(memoryDenial);
       };
     } catch { /* Same-tab withdrawal still works with messaging blocked. */ }
   }
 
   function saveConsent(analytics) {
-    const record = { analytics, updatedAt: new Date().toISOString(), version: 1 };
+    const record = { analytics, updatedAt: new Date().toISOString(), version: policyVersion };
     const value = JSON.stringify(record);
     let saved = false;
     try {
