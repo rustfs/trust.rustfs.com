@@ -4,6 +4,10 @@
 
   const measurementId = 'G-TWW7WMTWL9';
   const storageKey = 'rustfs-cookie-consent';
+  const denialKey = storageKey + '-denied';
+  const probeKey = storageKey + '-probe';
+  let memoryDenial;
+  let withdrawals;
   const lifetime = 180 * 24 * 60 * 60 * 1000;
   const settings = document.getElementById('cookie-settings');
   const adsOff = { ad_personalization: 'denied', ad_storage: 'denied', ad_user_data: 'denied' };
@@ -20,12 +24,28 @@
   let currentReport = isBenchmark ? 'benchmark_' + benchmark : undefined;
   let loaded = false;
 
+  // Read access alone cannot establish that the visitor can withdraw a saved grant.
+  // Probe a separate key so a concurrent withdrawal is never overwritten.
+  function canWriteConsent() {
+    try {
+      localStorage.setItem(probeKey, '1');
+      const written = localStorage.getItem(probeKey) === '1';
+      localStorage.removeItem(probeKey);
+      return written && localStorage.getItem(probeKey) === null;
+    } catch {
+      return false;
+    }
+  }
+
   function readConsent() {
     try {
-      const record = JSON.parse(localStorage.getItem(storageKey));
+      const denied = memoryDenial || JSON.parse(sessionStorage.getItem(denialKey));
+      const record = denied || JSON.parse(localStorage.getItem(storageKey));
       if (record?.version !== 1 || typeof record.analytics !== 'boolean') return null;
       const age = Date.now() - Date.parse(record.updatedAt);
-      return age >= 0 && age < lifetime ? record : null;
+      if (!(age >= 0 && age < lifetime)) return null;
+      if (record.analytics && (denied || !canWriteConsent())) return null;
+      return record;
     } catch {
       return null;
     }
@@ -127,7 +147,7 @@
       }
     } catch { /* Cookies may be blocked. */ }
     // Only unload the tag if a reload cannot restore stale permission.
-    if (loaded && readConsent()?.analytics === false) location.reload();
+    if (loaded && !memoryDenial && readConsent()?.analytics === false) location.reload();
   }
 
   // The same data-i18n pass translates these controls on both entry pages.
@@ -173,17 +193,44 @@
     else stopAnalytics();
   }
 
+  function rememberDenial(record) {
+    memoryDenial = record;
+    try { sessionStorage.setItem(denialKey, JSON.stringify(record)); } catch { /* Memory only. */ }
+  }
+
+  // A failed write produces no storage event. Peers can only revoke, never grant.
+  if (window.BroadcastChannel) {
+    try {
+      withdrawals = new window.BroadcastChannel(denialKey);
+      withdrawals.onmessage = event => {
+        if (event.data !== 'withdraw') return;
+        rememberDenial({ analytics: false, updatedAt: new Date().toISOString(), version: 1 });
+        applyConsent(memoryDenial);
+      };
+    } catch { /* Same-tab withdrawal still works with messaging blocked. */ }
+  }
+
   function saveConsent(analytics) {
     const record = { analytics, updatedAt: new Date().toISOString(), version: 1 };
+    const value = JSON.stringify(record);
+    let saved = false;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(record));
-    } catch {
-      // A full store can reject writes but still allow removal of an old opt-in.
-      if (!analytics) {
-        try { localStorage.removeItem(storageKey); } catch { /* Storage is blocked. */ }
-      }
+      localStorage.setItem(storageKey, value);
+      saved = localStorage.getItem(storageKey) === value;
+    } catch { /* Storage may be readable but reject changes. */ }
+
+    if (saved) {
+      // Clear a fallback only after a new explicit choice has been stored.
+      try { sessionStorage.removeItem(denialKey); } catch { /* readConsent fails closed. */ }
+      memoryDenial = undefined;
+    } else if (!analytics) {
+      // Removing the stale grant can still succeed when the quota is full.
+      rememberDenial(record);
+      try { localStorage.removeItem(storageKey); } catch { /* The stale grant stays blocked. */ }
+      try { withdrawals?.postMessage('withdraw'); } catch { /* Messaging is unavailable. */ }
     }
-    applyConsent(record);
+    if (analytics) applyConsent(saved ? readConsent() : null);
+    else applyConsent(record);
   }
 
   settings.hidden = false;
